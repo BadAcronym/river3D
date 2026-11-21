@@ -360,8 +360,8 @@ void rvRecordCommandBuffer
     VkViewport viewport {0};
     viewport.x        = 0.0f;
     viewport.y        = 0.0f;
-    viewport.width    = (float)(swapChainExtent.width);
-    viewport.height   = (float)(swapChainExtent.height);
+    viewport.width    = (f32)(swapChainExtent.width);
+    viewport.height   = (f32)(swapChainExtent.height);
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
 

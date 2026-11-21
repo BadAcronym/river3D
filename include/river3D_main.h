@@ -62,9 +62,9 @@ Vertex;
 
 typedef struct UniformBufferObject
 {
-    float model[4][4];
-    float view[4][4];
-    float projection[4][4];
+    f32 model[4][4];
+    f32 view[4][4];
+    f32 projection[4][4];
 }
 UniformBufferObject;
 

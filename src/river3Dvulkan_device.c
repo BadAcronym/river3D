@@ -84,15 +84,15 @@ QueueFamilyIndices findQueueFamilies
             indices.presentIndex = i;
         }
 
-        if( indices.graphicsIndex != UINT32_MAX &&
-            indices.transferIndex != UINT32_MAX &&
-            indices.presentIndex  != UINT32_MAX
+        if( indices.graphicsIndex != U32MAX &&
+            indices.transferIndex != U32MAX &&
+            indices.presentIndex  != U32MAX
         ){
             break;
         }
     }
 
-    if(indices.transferIndex == UINT32_MAX)
+    if(indices.transferIndex == U32MAX)
     {
         indices.transferIndex = indices.graphicsIndex;
     }
@@ -106,11 +106,11 @@ f_internal u32 rateDeviceSuitability
     const VkPhysicalDevice *device
 ){
     u32 score = 0;
-    QueueFamilyIndices indices = findQueueFamilies(device, &engine->vkData->surface);
+    QueueFamilyIndices indices = findQueueFamilies(engine);
 
-    if( indices.graphicsIndex == UINT32_MAX ||
-        indices.transferIndex == UINT32_MAX ||
-        indices.presentIndex  == UINT32_MAX
+    if( indices.graphicsIndex == U32MAX ||
+        indices.transferIndex == U32MAX ||
+        indices.presentIndex  == U32MAX
     ){
         return 0;
     }
@@ -134,10 +134,9 @@ f_internal u32 rateDeviceSuitability
     }
     else
     {
-        SwapchainSupportDetails swapchainSupport =
-            querySwapchainSupport(device, engine->vkData->surface);
-        if(!pdArrSize(swapchainSupport.formats) ||
-            !pdArrSize(swapchainSupport.presentModes)
+        SwapchainSupportDetails swapSupport =
+            querySwapchainSupport(device, &engine->vkData->surface);
+        if(!pdArrSize(swapSupport.formats) || !pdArrSize(swapSupport.presentModes)
         ){
             return 0;
         }
@@ -251,7 +250,7 @@ void createLogicalDevice
         engine->vkData->logicalQueueFamilies.presentIndex
     };
 
-    float queuePriority = 1.0f;
+    f23 queuePriority = 1.0f;
     for(u32 queueFamily : uniqueQueueFamilies)
     {
         VkDeviceQueueCreateInfo queueCreateInfo = {0};

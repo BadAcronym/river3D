@@ -80,8 +80,8 @@ void createGraphicsPipeline
     VkViewport viewport = {0};
     viewport.x        = 0.0f;
     viewport.y        = 0.0f;
-    viewport.width    = (float)engine->vkData->swapchainExtent.width;
-    viewport.height   = (float)engine->vkData->swapchainExtent.height;
+    viewport.width    = (f32)engine->vkData->swapchainExtent.width;
+    viewport.height   = (f32)engine->vkData->swapchainExtent.height;
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
 

@@ -279,10 +279,10 @@ void updateUniformBuffer
     EngineData *engine,
     u32        currentImage //redundant?
 ){
-    persistent std::chrono::time_point startTime = std::chrono::high_resolution_clock::now();
+    v_persistent u64 startTime = rvQueryMonotonic();
 
-    std::chrono::time_point currentTime = std::chrono::high_resolution_clock::now();
-    float time = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - startTime).count();
+    u64 currentTime = rvQueryMonotonic();
+    f32 time = (f32)(currentTime - startTime);
 
     UniformBufferObject uniformBuffer = {0};
     uniformBuffer.model      = glm::rotate(glm::mat4(1.0f), time * glm::radians(20.0f), glm::vec3(0.0f, 0.0f, 1.0f));
