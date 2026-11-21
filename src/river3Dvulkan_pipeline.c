@@ -51,7 +51,11 @@ void createGraphicsPipeline
     fragShaderStageCreateInfo.module = fragShaderModule;
     fragShaderStageCreateInfo.pName  = "main";
 
-    VkPipelineShaderStageCreateInfo shaderStages[] = { vertShaderStageCreateInfo, fragShaderStageCreateInfo };
+    VkPipelineShaderStageCreateInfo shaderStages[] =
+    {
+        vertShaderStageCreateInfo,
+        fragShaderStageCreateInfo
+    };
 
     VkPipelineDynamicStateCreateInfo dynamicStateCreateInfo = {0};
     dynamicStateCreateInfo.sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
@@ -165,8 +169,9 @@ void createGraphicsPipeline
     graphicsCI.renderPass          = engine->vkData->renderPass;
     graphicsCI.subpass             = 0;
 
-    result = vkCreateGraphicsPipelines(engine.logicalDevice, VK_NULL_HANDLE, 1,
-                                       &graphicsCI, 0, &engine.graphicsPipeline);
+    result = vkCreateGraphicsPipelines(engine->vkData->logicalDevice, VK_NULL_HANDLE, 1,
+                                       &graphicsCI, 0,
+                                       &engine->vkData->graphicsPipeline);
 
     RV_ASSERT(result == VK_SUCCESS, "failed to create graphics pipeline!");
 
@@ -178,31 +183,32 @@ void createFramebuffers
 (
     EngineData *engine
 ){
-    engine.swapchainFramebuffers.resize(engine.swapchainImageViews.size());
+    u64 swapSize = pdArrSize(engine->vkData->swapchainImageViews);
 
-    for(size_t i = 0; i < engine.swapchainImageViews.size(); ++i)
+    pdArrReserve(engine->vkData->swapchainFramebuffers, swapSize);
+
+    for(u64 i = 0; i < swapSize; ++i)
     {
         VkImageView attachments[2] =
         {
-            engine.swapchainImageViews[i],
-            engine.depthImageView
+            engine->vkData->swapchainImageViews[i],
+            engine->vkData->depthImageView
         };
 
         VkFramebufferCreateInfo framebufferCreateInfo = {0};
         framebufferCreateInfo.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        framebufferCreateInfo.renderPass      = engine.renderPass;
-        framebufferCreateInfo.attachmentCount = static_cast<u32>(attachments.size());
-        framebufferCreateInfo.pAttachments    = attachments.data();
-        framebufferCreateInfo.width           = engine.swapchainExtent.width;
-        framebufferCreateInfo.height          = engine.swapchainExtent.height;
+        framebufferCreateInfo.renderPass      = engine->vkData->renderPass;
+        framebufferCreateInfo.attachmentCount = sizeof attachments;
+        framebufferCreateInfo.pAttachments    = attachments;
+        framebufferCreateInfo.width           = engine->vkData->swapchainExtent.width;
+        framebufferCreateInfo.height          = engine->vkData->swapchainExtent.height;
         framebufferCreateInfo.layers          = 1;
 
-        VkResult result = vkCreateFramebuffer(engine.logicalDevice,
-                                              &framebufferCreateInfo,
-                                              0,
-                                              &engine.swapchainFramebuffers[i]);
+        VkResult res = vkCreateFramebuffer(engine->vkData->logicalDevice,
+                                           &framebufferCreateInfo, 0,
+                                           &engine->vkData->swapchainFramebuffers[i]);
 
-        RV_ASSERT(result == VK_SUCCESS, "failed to create framebuffer!");
+        RV_ASSERT(res == VK_SUCCESS, "failed to create framebuffer!");
     }
 }
 
@@ -210,39 +216,40 @@ void recordCommandBuffer
 (
     const EngineData      *engine,
     const VkCommandBuffer *commandBuffer,
-    const u32        *imageIndex
+    const u32             *imageIndex
 ){
     VkCommandBufferBeginInfo beginInfo = {0};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-    VkResult result = vkBeginCommandBuffer(commandBuffer, &beginInfo);
-    RIV_ASSERT_VK_SUCCESS(result, "failed to begin recording command buffer!");
+    VkResult result = vkBeginCommandBuffer(*commandBuffer, &beginInfo);
+    RV_ASSERT(result == VK_SUCCESS, "failed to begin recording command buffer!");
 
-    std::array<VkClearValue, 2> clearValues = {0};
-    clearValues[0].color = {{0.0f, 0.0f, 0.0f, 1.0f}};
-    clearValues[1].depthStencil = {1.0f, 0};
+    VkClearValue clearValues[2] = {0};
+    clearValues[0].color.float32[3]   = 1.0f;
+    clearValues[1].depthStencil.depth = 1.0f;
 
-    VkRenderPassBeginInfo renderPassInfo = {0};
-    renderPassInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    renderPassInfo.renderPass        = engine.renderPass;
-    renderPassInfo.framebuffer       = engine.swapchainFramebuffers[imageIndex];
-    renderPassInfo.renderArea.offset = {0, 0};
-    renderPassInfo.renderArea.extent = engine.swapchainExtent;
-    renderPassInfo.clearValueCount   = (u32)(clearValues.size());
-    renderPassInfo.pClearValues      = clearValues.data();
+    VkRenderPassBeginInfo renderPI = {0};
+    renderPI.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    renderPI.renderPass        = engine->vkData->renderPass;
+    renderPI.framebuffer       = engine->vkData->swapchainFramebuffers[*imageIndex];
+    renderPI.renderArea.extent = engine->vkData->swapchainExtent;
+    renderPI.clearValueCount   = sizeof clearValues;
+    renderPI.pClearValues      = clearValues;
 
-    vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBeginRenderPass(*commandBuffer, &renderPI, VK_SUBPASS_CONTENTS_INLINE);
 
-    vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, engine.graphicsPipeline);
+    vkCmdBindPipeline(*commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      engine->vkData->graphicsPipeline);
 
     VkBuffer vertexBuffers[] =
     {
-        engine.vertexBuffer
+        engine->vkData->vertexBuffer
     };
     VkDeviceSize offsets[] = {0};
-    vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
+    vkCmdBindVertexBuffers(*commandBuffer, 0, 1, vertexBuffers, offsets);
 
-    vkCmdBindIndexBuffer(commandBuffer, engine.vertexBuffer, engine.vertSize, VK_INDEX_TYPE_UINT32);
+    vkCmdBindIndexBuffer(*commandBuffer, engine->vkData->vertexBuffer,
+                         engine->vkData->vertSize, VK_INDEX_TYPE_UINT32);
 
     VkViewport viewport = {0};
     viewport.x        = 0.0f;
@@ -252,24 +259,24 @@ void recordCommandBuffer
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
 
-    vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
+    vkCmdSetViewport(*commandBuffer, 0, 1, &viewport);
 
     VkRect2D scissor = {0};
-    scissor.offset = {0, 0};
-    scissor.extent = engine.swapchainExtent;
+    scissor.extent = engine->vkData->swapchainExtent;
 
-    vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+    vkCmdSetScissor(*commandBuffer, 0, 1, &scissor);
 
     vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                             engine->vkData->graphicsPipelineLayout, 0, 1,
-                            &engine.descriptorSets[currentFrame], 0, 0);
+                            &engine->vkData->descriptorSets[currentFrame], 0, 0);
 
-    vkCmdDrawIndexed(commandBuffer, static_cast<u32>(engine.vertexIndices.size()), 1, 0, 0, 0);
+    vkCmdDrawIndexed(*commandBuffer, pdArrSize(engine->vkData->vertexIndices),
+                     1, 0, 0, 0);
 
-    vkCmdEndRenderPass(commandBuffer);
+    vkCmdEndRenderPass(*commandBuffer);
 
-    result = vkEndCommandBuffer(commandBuffer);
-    RIV_ASSERT_VK_SUCCESS(result, "failed to end recording command buffer!");
+    result = vkEndCommandBuffer(*commandBuffer);
+    RV_ASSERT(result == VK_SUCCESS, "failed to end recording command buffer!");
 }
 
 void createCommandPools

@@ -16,7 +16,8 @@ void loadModel
     std::vector<tinyobj::shape_t> shapes;
     std::vector<tinyobj::material_t> materials;
 
-    bool result = tinyobj::LoadObj(&attributes, &shapes, &materials, &warn, &error, modelPath.string().c_str());
+    bool result = tinyobj::LoadObj(&attributes, &shapes, &materials, &warn, &error,
+                                   modelPath.string().c_str());
     RV_ASSERT(result, (warn + error));
 
     std::unordered_map<Vertex, u32> uniqueVertices = {0};
@@ -202,8 +203,8 @@ void createVertexBuffer
 
     u32 queueFamilies[2] =
     {
-        engine.logicalQueueFamilies.graphicsIndex,
-        engine.logicalQueueFamilies.transferIndex
+        engine->vkData->logicalQueueFamilies.graphicsIndex,
+        engine->vkData->logicalQueueFamilies.transferIndex
     };
 
     createBuffer(engine,
