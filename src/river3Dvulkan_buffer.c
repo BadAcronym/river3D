@@ -2,9 +2,9 @@
 #include "river3D_vulkan.h"
 #include "rv_print_macros.h"
 
-#include "pd_dyn_arr.h"
+#include "vertstream.h"
 
-#include "vertstream_main.h"
+#include "pd_dyn_arr.h"
 
 #include <vulkan/vulkan_core.h>
 

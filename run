@@ -17,8 +17,9 @@ args_always="-DBUILD_LINUX \
 -std=gnu99 \
 -I/usr/include/ \
 -Ivendor/imgsurf/include/ \
+-Ivendor/vertstream/include/ \
+-Ivendor/vertstream/vendor/puddle/include \
 -Ivendor/imgsurf/vendor/datasurf/include/ \
--Ivendor/imgsurf/vendor/datasurf/vendor/puddle/include/ \
 -Wextra -Wall -Wpedantic -Wconversion -Wshadow -Wsign-compare -Wtype-limits -Wunused
 -fPIC"
 

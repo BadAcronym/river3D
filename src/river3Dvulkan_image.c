@@ -271,8 +271,9 @@ void createTextureImage
     vkDestroyBuffer(engine.logicalDevice, stagingBuffer, 0);
     vkFreeMemory(engine.logicalDevice, stagingBufferMemory, 0);
 
-    engine.textureImageView = createImageView(engine, engine.textureImage,
-                                              engine.mipLevels, VK_FORMAT_R8G8B8A8_SRGB,
+    engine.textureImageView = createImageView(engine, engine->vkData->textureImage,
+                                              engine->vkData->mipLevels,
+                                              VK_FORMAT_R8G8B8A8_SRGB,
                                               VK_IMAGE_ASPECT_COLOR_BIT);
 }
 
@@ -290,34 +291,33 @@ void createImage
     VkDeviceMemory              *imageMem
 ){
     VkImageCreateInfo imageCreateInfo = {0};
-    imageCreateInfo.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-    imageCreateInfo.imageType     = VK_IMAGE_TYPE_2D;
-    imageCreateInfo.extent.width  = width;
-    imageCreateInfo.extent.height = height;
-    imageCreateInfo.extent.depth  = 1;
-    imageCreateInfo.mipLevels     = mipLevels;
-    imageCreateInfo.arrayLayers   = 1;
-
+    imageCI.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    imageCI.imageType     = VK_IMAGE_TYPE_2D;
+    imageCI.extent.width  = width;
+    imageCI.extent.height = height;
+    imageCI.extent.depth  = 1;
+    imageCI.mipLevels     = mipLevels;
+    imageCI.arrayLayers   = 1;
     // in an edge case, this format might not be supported.
     // conversions will be done eventually
-    imageCreateInfo.format        = format;
-    imageCreateInfo.tiling        = tiling;
-    imageCreateInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    imageCreateInfo.usage         = usage;
-    imageCreateInfo.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
+    imageCI.format        = format;
+    imageCI.tiling        = tiling;
+    imageCI.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    imageCI.usage         = usage;
+    imageCI.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
+    imageCI.samples       = VK_SAMPLE_COUNT_1_BIT;
+    imageCI.flags         = 0;
 
-    imageCreateInfo.samples       = VK_SAMPLE_COUNT_1_BIT;
-    imageCreateInfo.flags         = 0;
-
-    VkResult result = vkCreateImage(engine.logicalDevice, &imageCreateInfo, 0, &image);
-    RIV_ASSERT_VK_SUCCESS(result, "failed to create image!");
+    VkResult result = vkCreateImage(engine->vkData->logicalDevice, &imageCI, 0, &image);
+    RV_ASSERT(result == VK_SUCCESS, "failed to create image!");
 
     VkMemoryRequirements imageMemRequirements;
-    vkGetImageMemoryRequirements(engine.logicalDevice, image, &imageMemRequirements);
+    vkGetImageMemoryRequirements(engine->vkData->logicalDevice, image,
+                                 &imageMemRequirements);
 
     VkMemoryAllocateInfo mAllocInfo = {0};
-    mAllocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    mAllocInfo.allocationSize = imageMemRequirements.size;
+    mAllocInfo.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    mAllocInfo.allocationSize  = imageMemRequirements.size;
     mAllocInfo.memoryTypeIndex = findSuitableMemoryType(engine, imageMemRequirements.memoryTypeBits, memPropFlags);
 
     result = vkAllocateMemory(engine.logicalDevice, &mAllocInfo, 0, &imageMem);
@@ -334,20 +334,20 @@ VkImageView createImageView
     const VkFormat           *format,
     const VkImageAspectFlags *aspectFlags
 ){
-    VkImageViewCreateInfo viewCreateInfo = {0};
-    viewCreateInfo.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    viewCreateInfo.image                           = image;
-    viewCreateInfo.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
-    viewCreateInfo.format                          = format;
-    viewCreateInfo.subresourceRange.aspectMask     = aspectFlags;
-    viewCreateInfo.subresourceRange.baseMipLevel   = 0;
-    viewCreateInfo.subresourceRange.levelCount     = mipLevels;
-    viewCreateInfo.subresourceRange.baseArrayLayer = 0;
-    viewCreateInfo.subresourceRange.layerCount     = 1;
+    VkImageViewCreateInfo viewCI = {0};
+    viewCI.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    viewCI.image                           = image;
+    viewCI.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
+    viewCI.format                          = format;
+    viewCI.subresourceRange.aspectMask     = aspectFlags;
+    viewCI.subresourceRange.baseMipLevel   = 0;
+    viewCI.subresourceRange.levelCount     = mipLevels;
+    viewCI.subresourceRange.baseArrayLayer = 0;
+    viewCI.subresourceRange.layerCount     = 1;
 
     VkImageView imageView;
 
-    VkResult result = vkCreateImageView(engine.logicalDevice, &viewCreateInfo, 0, &imageView);
+    VkResult result = vkCreateImageView(engine.logicalDevice, &viewCI, 0, &imageView);
     RV_ASSERT(result == VK_SUCCESS, "failed to create texture image view!");
 
     return imageView;
@@ -357,24 +357,25 @@ void createTextureSampler
 (
     EngineData *engine
 ){
-    VkSamplerCreateInfo samplerCreateInfo = {0};
-    samplerCreateInfo.sType                   = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    samplerCreateInfo.magFilter               = VK_FILTER_LINEAR;
-    samplerCreateInfo.minFilter               = VK_FILTER_LINEAR;
-    samplerCreateInfo.addressModeU            = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerCreateInfo.addressModeV            = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerCreateInfo.addressModeW            = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerCreateInfo.anisotropyEnable        = VK_TRUE;
-    samplerCreateInfo.maxAnisotropy           = engine.deviceProperties.limits.maxSamplerAnisotropy;
-    samplerCreateInfo.borderColor             = VK_BORDER_COLOR_INT_OPAQUE_WHITE;
-    samplerCreateInfo.unnormalizedCoordinates = VK_FALSE;
-    samplerCreateInfo.compareEnable           = VK_FALSE;
-    samplerCreateInfo.compareOp               = VK_COMPARE_OP_ALWAYS;
-    samplerCreateInfo.mipmapMode              = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    samplerCreateInfo.mipLodBias              = 0.0f;
-    samplerCreateInfo.minLod                  = 0.0f;
-    samplerCreateInfo.maxLod                  = engine.mipLevels;
+    VkSamplerCreateInfo samplerCI = {0};
+    samplerCI.sType                   = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    samplerCI.magFilter               = VK_FILTER_LINEAR;
+    samplerCI.minFilter               = VK_FILTER_LINEAR;
+    samplerCI.addressModeU            = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerCI.addressModeV            = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerCI.addressModeW            = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerCI.anisotropyEnable        = VK_TRUE;
+    samplerCI.maxAnisotropy           = engine->vkData->deviceProperties.limits.maxSamplerAnisotropy;
+    samplerCI.borderColor             = VK_BORDER_COLOR_INT_OPAQUE_WHITE;
+    samplerCI.unnormalizedCoordinates = VK_FALSE;
+    samplerCI.compareEnable           = VK_FALSE;
+    samplerCI.compareOp               = VK_COMPARE_OP_ALWAYS;
+    samplerCI.mipmapMode              = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    samplerCI.mipLodBias              = 0.0f;
+    samplerCI.minLod                  = 0.0f;
+    samplerCI.maxLod                  = engine.mipLevels;
 
-    VkResult result = vkCreateSampler(engine.logicalDevice, &samplerCreateInfo, 0, &engine.textureSampler);
-    RV_ASSERT(result, "failed to create texture sampler!");
+    VkResult result = vkCreateSampler(engine->vkData->logicalDevice, &samplerCI, 0,
+                                      &engine->vkData->textureSampler);
+    RV_ASSERT(result == VK_SUCCESS, "failed to create texture sampler!");
 }

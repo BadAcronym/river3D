@@ -286,17 +286,19 @@ void createCommandPools
     VkCommandPoolCreateInfo graphicsPoolInfo = {0};
     graphicsPoolInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     graphicsPoolInfo.flags            = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    graphicsPoolInfo.queueFamilyIndex = engine.logicalQueueFamilies.graphicsIndex;
+    graphicsPoolInfo.queueFamilyIndex = engine->vkData->logicalQueueFamilies.graphicsIndex;
 
-    VkResult result = vkCreateCommandPool(engine.logicalDevice, &graphicsPoolInfo, 0, &engine.graphicsCommandPool);
+    VkResult result = vkCreateCommandPool(engine->vkData->logicalDevice,
+                                          &graphicsPoolInfo, 0,
+                                          &engine->vkData->graphicsCommandPool);
     RIV_ASSERT_VK_SUCCESS(result, "failed to create graphics command pool!");
 
     VkCommandPoolCreateInfo transferPoolInfo = {0};
     transferPoolInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     transferPoolInfo.flags            = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    transferPoolInfo.queueFamilyIndex = engine.logicalQueueFamilies.transferIndex;
+    transferPoolInfo.queueFamilyIndex = engine->vkData->logicalQueueFamilies.transferIndex;
 
-    result = vkCreateCommandPool(engine.logicalDevice, &transferPoolInfo, 0,
+    result = vkCreateCommandPool(engine->vkData->logicalDevice, &transferPoolInfo, 0,
                                  &engine.transferCommandPool);
     RV_ASSERT(result == VK_SUCCESS, "failed to create transfer command pool!");
 }
@@ -313,7 +315,7 @@ VkCommandBuffer setupCommandBuffer
     commandbufAllocInfo.commandBufferCount = 1;
 
     VkCommandBuffer commandBuffer = {0};
-    VkResult result = vkAllocateCommandBuffers(engine.logicalDevice,
+    VkResult result = vkAllocateCommandBuffers(engine->vkData->logicalDevice,
                                                &commandbufAllocInfo, &commandBuffer);
     RV_ASSERT(result == VK_SUCCESS, "failed to allocate single time command buffer!");
 
@@ -344,15 +346,15 @@ void flushCommandBuffer
     VkFenceCreateInfo fenceCreateInfo = {0};
     fenceCreateInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 
-    VkResult result = vkCreateFence(engine.logicalDevice, &fenceCreateInfo, 0, &queueFence);
+    VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceCreateInfo, 0, &queueFence);
     RV_ASSERT(result == VK_SUCCESS, "failed to create queue fence!");
 
     vkQueueSubmit(queue, 1, &singleTimeSubmitInfo, queueFence);
 
-    vkWaitForFences(engine.logicalDevice, 1, &queueFence, VK_TRUE, UINT64_MAX);
+    vkWaitForFences(engine->vkData->logicalDevice, 1, &queueFence, VK_TRUE, UINT64_MAX);
 
-    vkFreeCommandBuffers(engine.logicalDevice, commandPool, 1, &commandBuffer);
-    vkDestroyFence(engine.logicalDevice, queueFence, 0);
+    vkFreeCommandBuffers(engine->vkData->logicalDevice, commandPool, 1, &commandBuffer);
+    vkDestroyFence(engine->vkData->logicalDevice, queueFence, 0);
 }
 
 void createCommandBuffers
@@ -367,7 +369,7 @@ void createCommandBuffers
     allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     allocInfo.commandBufferCount = (u32)(pdArrSize(engine.commandBuffers);
 
-    VkResult result = vkAllocateCommandBuffers(engine.logicalDevice, &allocInfo,
+    VkResult result = vkAllocateCommandBuffers(engine->vkData->logicalDevice, &allocInfo,
                                                engine.commandBuffers);
     RV_ASSERT(result == VK_SUCCESS, "failed to allocate command buffers!");
 }
@@ -378,15 +380,15 @@ void cleanupSyncObjects
 ){
     for(u64 i = 0; i < pdArrSize(engine.swapchainImages); ++i)
     {
-        vkDestroySemaphore(engine.logicalDevice, engine.imageReadyForWriteSemaphores[i], 0);
+        vkDestroySemaphore(engine->vkData->logicalDevice, engine.imageReadyForWriteSemaphores[i], 0);
         engine.imageReadyForWriteSemaphores[i] = VK_NULL_HANDLE;
         RV_TRACE("destroyed imageReadyForWriteSemaphore No. %"PRIu64, i);
 
-        vkDestroySemaphore(engine.logicalDevice, engine.imageReadyForPresentSemaphores[i], 0);
+        vkDestroySemaphore(engine->vkData->logicalDevice, engine.imageReadyForPresentSemaphores[i], 0);
         engine.imageReadyForPresentSemaphores[i] = VK_NULL_HANDLE;
         riverLog("destroyed imageReadyForPresentSemaphore No. %"PRIu64, i);
 
-        vkDestroyFence(engine.logicalDevice, engine.inFlightFences[i], 0);
+        vkDestroyFence(engine->vkData->logicalDevice, engine.inFlightFences[i], 0);
         engine.inFlightFences[i] = VK_NULL_HANDLE;
         riverLog("destroyed inFlightFence No. %"PRIu64, i);
     }
@@ -428,7 +430,7 @@ void createSyncObjects
 
         if(engine->vkData->imageReadyForWriteSemaphores[i] == VK_NULL_HANDLE)
         {
-            VkResult result = vkCreateSemaphore(engine.logicalDevice,
+            VkResult result = vkCreateSemaphore(engine->vkData->logicalDevice,
                                                 &semaphoreInfo,
                                                 0,
                                                 &engine.imageReadyForWriteSemaphores[i]);
@@ -439,7 +441,7 @@ void createSyncObjects
 
         if(engine.inFlightFences[i] == VK_NULL_HANDLE)
         {
-            VkResult result = vkCreateFence(engine.logicalDevice, &fenceInfo, 0, &engine.inFlightFences[i]);
+            VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceInfo, 0, &engine.inFlightFences[i]);
             RV_ASSERT(result == VK_SUCCESS, "failed to create inFlightFence No. %"PRIu64, i);
         }
     }
@@ -474,7 +476,7 @@ void createDescriptorSetLayout
     dscLCI.bindingCount = static_cast<u32>(bindings.size());
     dscLCI.pBindings    = bindings.data();
 
-    VkResult result = vkCreateDescriptorSetLayout(engine.logicalDevice, &dscLCI, 0,
+    VkResult result = vkCreateDescriptorSetLayout(engine->vkData->logicalDevice, &dscLCI, 0,
                                                   &engine.descriptorSetLayout);
 
     RIV_ASSERT_VK_SUCCESS(result, "failed to create descriptor set layout!");
@@ -561,7 +563,7 @@ void createDescriptorSets
             samplerWriteDescriptorSet
         };
 
-        vkUpdateDescriptorSets(engine.logicalDevice,
+        vkUpdateDescriptorSets(engine->vkData->logicalDevice,
                                (u32)(pdArrSize(descriptorSetWrites)),
                                descriptorSetWrites, 0, 0);
     }
