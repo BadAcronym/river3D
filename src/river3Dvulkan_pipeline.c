@@ -5,6 +5,8 @@
 
 #include "pd_dyn_arr.h"
 
+#include <inttypes.h>
+
 s_global VkDynamicState dynamicStates[2] =
 {
     VK_DYNAMIC_STATE_VIEWPORT,
@@ -62,15 +64,15 @@ void createGraphicsPipeline
     dynamicStateCreateInfo.dynamicStateCount = (u32)(pdArrSize(dynamicStates));
     dynamicStateCreateInfo.pDynamicStates    = dynamicStates;
 
-    VkVertexInputBindingDescription   bindingDesc   = getVertexBindingDescription();
-    VkVertexInputAttributeDescription attributeDesc = getVertexAttributeDescriptions();
+    VkVertexInputBindingDescription   *bindingDesc   = getVertexBindingDescription();
+    VkVertexInputAttributeDescription *attributeDesc = getVertexAttributeDescriptions();
 
     VkPipelineVertexInputStateCreateInfo pipelineVISCI = {0};
     pipelineVISCI.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-    pipelineVISCI.vertexBindingDescriptionCount   = 1;
-    pipelineVISCI.pVertexBindingDescriptions      = &bindingDescription;
-    pipelineVISCI.vertexAttributeDescriptionCount = (u32)(pdArrSize(attributeDescriptions));
-    pipelineVISCI.pVertexAttributeDescriptions    = attributeDescriptions;
+    pipelineVISCI.vertexBindingDescriptionCount   = (u32)(pdArrSize(bindingDesc));
+    pipelineVISCI.pVertexBindingDescriptions      = bindingDesc;
+    pipelineVISCI.vertexAttributeDescriptionCount = (u32)(pdArrSize(attributeDesc));
+    pipelineVISCI.pVertexAttributeDescriptions    = attributeDesc;
 
     VkPipelineInputAssemblyStateCreateInfo pipelineIASCI = {0};
     pipelineIASCI.sType                  = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
@@ -158,11 +160,11 @@ void createGraphicsPipeline
 
     graphicsCI.pVertexInputState   = &vertexInputStateCreateInfo;
     graphicsCI.pInputAssemblyState = &inputAssemblyStateCreateInfo;
-    graphicsCI.pViewportState      = &viewportStateCreateInfo;
-    graphicsCI.pRasterizationState = &rasterizerStateCreateInfo;
-    graphicsCI.pMultisampleState   = &multisampleStateCreateInfo;
-    graphicsCI.pDepthStencilState  = &depthStencilStateCreateInfo;
-    graphicsCI.pColorBlendState    = &colorBlendStateCreateInfo;
+    graphicsCI.pViewportState      = &viewportSCI;
+    graphicsCI.pRasterizationState = &rasterizerSCI;
+    graphicsCI.pMultisampleState   = &multisampleSCI;
+    graphicsCI.pDepthStencilState  = &depthStencilSCI;
+    graphicsCI.pColorBlendState    = &colorBlendCI;
     graphicsCI.pDynamicState       = &dynamicStateCreateInfo;
 
     graphicsCI.layout              = engine->vkData->graphicsPipelineLayout;
@@ -195,17 +197,17 @@ void createFramebuffers
             engine->vkData->depthImageView
         };
 
-        VkFramebufferCreateInfo framebufferCreateInfo = {0};
-        framebufferCreateInfo.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        framebufferCreateInfo.renderPass      = engine->vkData->renderPass;
-        framebufferCreateInfo.attachmentCount = sizeof attachments;
-        framebufferCreateInfo.pAttachments    = attachments;
-        framebufferCreateInfo.width           = engine->vkData->swapchainExtent.width;
-        framebufferCreateInfo.height          = engine->vkData->swapchainExtent.height;
-        framebufferCreateInfo.layers          = 1;
+        VkFramebufferCreateInfo framebufferCI = {0};
+        framebufferCI.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+        framebufferCI.renderPass      = engine->vkData->renderPass;
+        framebufferCI.attachmentCount = sizeof attachments;
+        framebufferCI.pAttachments    = attachments;
+        framebufferCI.width           = engine->vkData->swapchainExtent.width;
+        framebufferCI.height          = engine->vkData->swapchainExtent.height;
+        framebufferCI.layers          = 1;
 
         VkResult res = vkCreateFramebuffer(engine->vkData->logicalDevice,
-                                           &framebufferCreateInfo, 0,
+                                           &framebufferCI, 0,
                                            &engine->vkData->swapchainFramebuffers[i]);
 
         RV_ASSERT(res == VK_SUCCESS, "failed to create framebuffer!");
@@ -291,7 +293,7 @@ void createCommandPools
     VkResult result = vkCreateCommandPool(engine->vkData->logicalDevice,
                                           &graphicsPoolInfo, 0,
                                           &engine->vkData->graphicsCommandPool);
-    RIV_ASSERT_VK_SUCCESS(result, "failed to create graphics command pool!");
+    RV_ASSERT(result == VK_SUCCESS, "failed to create graphics command pool!");
 
     VkCommandPoolCreateInfo transferPoolInfo = {0};
     transferPoolInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -299,7 +301,7 @@ void createCommandPools
     transferPoolInfo.queueFamilyIndex = engine->vkData->logicalQueueFamilies.transferIndex;
 
     result = vkCreateCommandPool(engine->vkData->logicalDevice, &transferPoolInfo, 0,
-                                 &engine.transferCommandPool);
+                                 &engine->vkData->transferCommandPool);
     RV_ASSERT(result == VK_SUCCESS, "failed to create transfer command pool!");
 }
 
@@ -311,7 +313,7 @@ VkCommandBuffer setupCommandBuffer
     VkCommandBufferAllocateInfo commandbufAllocInfo = {0};
     commandbufAllocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     commandbufAllocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    commandbufAllocInfo.commandPool        = commandPool;
+    commandbufAllocInfo.commandPool        = *commandPool;
     commandbufAllocInfo.commandBufferCount = 1;
 
     VkCommandBuffer commandBuffer = {0};
@@ -335,25 +337,26 @@ void flushCommandBuffer
     const VkCommandPool   *commandPool,
     const VkQueue         *queue
 ){
-    vkEndCommandBuffer(commandBuffer);
+    vkEndCommandBuffer(*commandBuffer);
 
     VkSubmitInfo singleTimeSubmitInfo = {0};
     singleTimeSubmitInfo.sType              = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     singleTimeSubmitInfo.commandBufferCount = 1;
-    singleTimeSubmitInfo.pCommandBuffers    = &commandBuffer;
+    singleTimeSubmitInfo.pCommandBuffers    = commandBuffer;
 
     VkFence queueFence = 0;
-    VkFenceCreateInfo fenceCreateInfo = {0};
-    fenceCreateInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 
-    VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceCreateInfo, 0, &queueFence);
+    VkFenceCreateInfo fenceCI = {0};
+    fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+
+    VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceCI, 0, &queueFence);
     RV_ASSERT(result == VK_SUCCESS, "failed to create queue fence!");
 
-    vkQueueSubmit(queue, 1, &singleTimeSubmitInfo, queueFence);
+    vkQueueSubmit(*queue, 1, &singleTimeSubmitInfo, queueFence);
 
     vkWaitForFences(engine->vkData->logicalDevice, 1, &queueFence, VK_TRUE, UINT64_MAX);
 
-    vkFreeCommandBuffers(engine->vkData->logicalDevice, commandPool, 1, &commandBuffer);
+    vkFreeCommandBuffers(engine->vkData->logicalDevice, *commandPool, 1, commandBuffer);
     vkDestroyFence(engine->vkData->logicalDevice, queueFence, 0);
 }
 
@@ -361,16 +364,16 @@ void createCommandBuffers
 (
     EngineData *engine
 ){
-    engine->vkData->commandBuffers.reserve(MAX_FRAMES_IN_FLIGHT);
+    pdArrReserve(engine->vkData->commandBuffers, MAX_FRAMES_IN_FLIGHT);
 
     VkCommandBufferAllocateInfo allocInfo = {0};
     allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.commandPool        = engine.graphicsCommandPool;
+    allocInfo.commandPool        = engine->vkData->graphicsCommandPool;
     allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    allocInfo.commandBufferCount = (u32)(pdArrSize(engine.commandBuffers);
+    allocInfo.commandBufferCount = (u32)(pdArrSize(engine->vkData->commandBuffers));
 
     VkResult result = vkAllocateCommandBuffers(engine->vkData->logicalDevice, &allocInfo,
-                                               engine.commandBuffers);
+                                               engine->vkData->commandBuffers);
     RV_ASSERT(result == VK_SUCCESS, "failed to allocate command buffers!");
 }
 
@@ -378,18 +381,20 @@ void cleanupSyncObjects
 (
     EngineData *engine
 ){
-    for(u64 i = 0; i < pdArrSize(engine.swapchainImages); ++i)
+    for(u64 i = 0; i < pdArrSize(engine->vkData->swapchainImages); ++i)
     {
-        vkDestroySemaphore(engine->vkData->logicalDevice, engine.imageReadyForWriteSemaphores[i], 0);
-        engine.imageReadyForWriteSemaphores[i] = VK_NULL_HANDLE;
-        RV_TRACE("destroyed imageReadyForWriteSemaphore No. %"PRIu64, i);
+        vkDestroySemaphore(engine->vkData->logicalDevice,
+                           engine->vkData->iRWSemaphores[i], 0);
 
-        vkDestroySemaphore(engine->vkData->logicalDevice, engine.imageReadyForPresentSemaphores[i], 0);
-        engine.imageReadyForPresentSemaphores[i] = VK_NULL_HANDLE;
-        riverLog("destroyed imageReadyForPresentSemaphore No. %"PRIu64, i);
+        engine->vkData->iRWSemaphores[i] = VK_NULL_HANDLE;
+        RV_TRACE("destroyed iRWSemaphore No. %"PRIu64, i);
 
-        vkDestroyFence(engine->vkData->logicalDevice, engine.inFlightFences[i], 0);
-        engine.inFlightFences[i] = VK_NULL_HANDLE;
+        vkDestroySemaphore(engine->vkData->logicalDevice, engine->vkData->iRPSemaphores[i], 0);
+        engine->vkData->iRPSemaphores[i] = VK_NULL_HANDLE;
+        riverLog("destroyed iRPSemaphore No. %"PRIu64, i);
+
+        vkDestroyFence(engine->vkData->logicalDevice, engine->vkData->inFlightFences[i], 0);
+        engine->vkData->inFlightFences[i] = VK_NULL_HANDLE;
         riverLog("destroyed inFlightFence No. %"PRIu64, i);
     }
 

@@ -124,34 +124,30 @@ f_internal bool checkInstanceExtensions
     RV_DEBUG("Required:");
     for(u64 i = 0, N = pdArrSize(requiredExt); i < N; ++i)
     {
+        bool extFound = false;
         for(u64 j = 0, N = pdArrSize(instanceExt); j < N; ++j)
         {
             StringView curr = pdCstrSV(instanceExt[i].extensionName);
             if(pdSVSame(requiredExt[i], curr))
             {
-                    RV_DEBUG("found:\t");
-                    RV_DEBUG(required);
-                    extFound = true;
-                    break;
-                }
+                RV_DEBUG("found:\t"PRI_SV, ARG_SV(requiredExt[i]));
+                extFound = true;
+                break;
             }
-            if(!extFound)
-            {
-                RV_DEBUG("not found:\t");
-                return false;
-            }
+        }
+        if(!extFound)
+        {
+            RV_DEBUG("not found:\t"PRI_SV, ARG_SV(requiredExt[i]));
+            return false;
         }
     }
 
-    return true;
-
-notFound:
     return false;
 }
 
 void rvCreateInstance
 (
-    void
+    EngineData *engine
 ){
     #ifdef DEBUG
     if(!checkValidationLayerSupport())
@@ -175,7 +171,7 @@ void rvCreateInstance
                                            instanceExtensions);
 
     StringView *requiredExtensions = getRequiredExtensions();
-    if(checkInstanceExtensions(&requiredExtensions, &instanceExtensions))
+    if(checkInstanceExtensions(requiredExtensions, instanceExtensions))
     {
         RV_DEBUG("All required extensions are present.");
     }
@@ -188,48 +184,44 @@ void rvCreateInstance
     createInfo.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     createInfo.pApplicationInfo        = &appInfo;
     createInfo.enabledExtensionCount   = (u32)(pdArrSize(requiredExtensions));
+
+    // FIXME: turn into buffer of const char *?
     createInfo.ppEnabledExtensionNames = requiredExtensions;
     createInfo.enabledLayerCount       = 0;
 
     VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = {0};
-    if(build_DEBUG){
-        createInfo.enabledLayerCount = static_cast<u32>(device::validationLayers.size());
-        createInfo.ppEnabledLayerNames = device::validationLayers.data();
+    #ifdef DEBUG
+        createInfo.enabledLayerCount   = (u32)(pdArrSize(validationLayers));
+        createInfo.ppEnabledLayerNames = validationLayers;
 
-        populateDebugMessengerCreateInfo(debugCreateInfo);
+        populateDebugMessengerCreateInfo(&debugCreateInfo);
         createInfo.pNext = (VkDebugUtilsMessengerCreateInfoEXT*)&debugCreateInfo;
-    }else{
+    #else
         createInfo.enabledLayerCount = 0;
         createInfo.pNext = 0;
-    }
+    #endif
 
-    if(vkCreateInstance(&createInfo, 0, &instance) != VK_SUCCESS){
-        RV_DEBUG("\nERROR: failed to create instance.", 2, 1);
-        throw std::runtime_error("failed to create instance.");
-    }else{
-        RV_DEBUG("Successfully created instance.", 0, 1);
+    if(vkCreateInstance(&createInfo, 0, &engine->vkData->instance) != VK_SUCCESS)
+    {
+        RV_ERROR("failed to create instance.");
+    }
+    else
+    {
+        RV_DEBUG("Successfully created instance.");
     }
 }
 
 void rvSetupDebugMessenger
 (
-    void
+    EngineData *engine
 ){
-    #ifndef DEBUG
-        return;
-    #endif
-
     VkDebugUtilsMessengerCreateInfoEXT createInfo = {0};
-    populateDebugMessengerCreateInfo(createInfo);
+    populateDebugMessengerCreateInfo(&createInfo);
 
-    if(CreateDebugUtilsMessengerEXT(instance, &createInfo, 0, &device::debugMessenger) != VK_SUCCESS)
-    {
-        RV_ERROR("failed to set up debug messenger.");
-    }
-    else
-    {
-        RV_DEBUG("Successfully set up debug messenger.", 0, 1);
-    }
+    VkResult result = CreateDebugUtilsMessengerEXT(engine->vkData->instance,
+                                                   &createInfo, 0,
+                                                   &engine->vkData->debugMessenger);
+    RV_ASSERT(result == VK_SUCCESS, "failed to set up debug messenger.");
 }
 
 void rvDestroyDebugUtilsMessengerEXT
@@ -269,15 +261,16 @@ void rvCreateFramebuffers
 
         VkFramebufferCreateInfo framebufferInfo = {0};
         framebufferInfo.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-        framebufferInfo.renderPass      = pipeline::renderPass;
+        framebufferInfo.renderPass      = engine->vkData->renderPass;
         framebufferInfo.attachmentCount = 1;
         framebufferInfo.pAttachments    = attachments;
         framebufferInfo.width           = swapchainExtent.width;
         framebufferInfo.height          = swapchainExtent.height;
         framebufferInfo.layers          = 1;
 
-        if(vkCreateFramebuffer(device::logicalDevice, &framebufferInfo, 0, &swapchainFramebuffers[i]) != VK_SUCCESS)
-        {
+        if(vkCreateFramebuffer(engine->vkData->logicalDevice, &framebufferInfo, 0,
+                               &swapchainFramebuffers[i]) != VK_SUCCESS
+        ){
             RV_ERROR("failed to create framebuffer!");
         }
         else
@@ -291,7 +284,6 @@ void rvCreateCommandPool
 (
     void
 ){
-
     QueueFamilyIndices queueFamilyIndices = findQueueFamilies(physicalDevice);
 
     VkCommandPoolCreateInfo poolInfo = {0};

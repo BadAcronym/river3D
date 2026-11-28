@@ -5,6 +5,29 @@
 
 #include "vulkan/vulkan_core.h"
 
+#include <inttypes.h>
+
+f_internal inline u32 clamp
+(
+    u32 value,
+    u32 min,
+    u32 max
+){
+    RV_ASSERT(min <= max, "nonsensical clamp range: %"PRIu32" > %"PRIu32".", min, max);
+
+    if(value < min)
+    {
+        return min;
+    }
+
+    if(value > max)
+    {
+        return max;
+    }
+
+    return value;
+}
+
 f_internal VkExtent2D chooseSwapExtent
 (
     const VkSurfaceCapabilitiesKHR *capabilities,
@@ -16,13 +39,13 @@ f_internal VkExtent2D chooseSwapExtent
     }
     else
     {
-        u32 width  = 0;
-        u32 height = 0;
+        i32 width  = 0;
+        i32 height = 0;
         glfwGetFramebufferSize(window, &width, &height);
 
         VkExtent2D actualExtent =
         {
-            width, height
+            (u32)width, (u32)height
         };
 
         actualExtent.width = clamp(actualExtent.width,
@@ -98,8 +121,8 @@ void createSwapchain
     };
 
     if(engine->vkData->logicalQueueFamilies.graphicsIndex !=
-       engine->vkData->logicalQueueFamilies.presentIndex)
-    {
+       engine->vkData->logicalQueueFamilies.presentIndex
+    ){
         createInfo.imageSharingMode      = VK_SHARING_MODE_CONCURRENT;
         createInfo.queueFamilyIndexCount = sizeof(queueFamilyIndices)/sizeof(u32);
         createInfo.pQueueFamilyIndices   = queueFamilyIndices;
@@ -149,15 +172,15 @@ void createRenderPass
 (
     EngineData *engine
 ){
-    VkAttachmentDescription colorAttachmentDescription = {0};
-    colorAttachmentDescription.format         = engine->vkData->swapchainImageFormat;
-    colorAttachmentDescription.samples        = VK_SAMPLE_COUNT_1_BIT;
-    colorAttachmentDescription.loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    colorAttachmentDescription.storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
-    colorAttachmentDescription.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    colorAttachmentDescription.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    colorAttachmentDescription.initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
-    colorAttachmentDescription.finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    VkAttachmentDescription colourAD = {0};
+    colourAD.format         = engine->vkData->swapchainImageFormat;
+    colourAD.samples        = VK_SAMPLE_COUNT_1_BIT;
+    colourAD.loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colourAD.storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
+    colourAD.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    colourAD.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    colourAD.initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
+    colourAD.finalLayout    = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
     VkAttachmentReference colorAttachmentRef = {0};
     colorAttachmentRef.attachment = 0;
@@ -171,10 +194,9 @@ void createRenderPass
     };
 
     VkAttachmentDescription depthAD = {0};
-    depthAD.format =
-        findSupportedFormat(engine, candidates,
-                            VK_IMAGE_TILING_OPTIMAL,
-                            VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
+    depthAD.format = findSupportedFormat(engine, candidates,
+                                         VK_IMAGE_TILING_OPTIMAL,
+                                         VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
 
     depthAD.samples        = VK_SAMPLE_COUNT_1_BIT;
     depthAD.loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR;
@@ -189,9 +211,9 @@ void createRenderPass
     depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
     VkSubpassDescription subpass = {0};
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.colorAttachmentCount = 1;
-    subpass.pColorAttachments = &colorAttachmentRef;
+    subpass.pipelineBindPoint       = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount    = 1;
+    subpass.pColorAttachments       = &colorAttachmentRef;
     subpass.pDepthStencilAttachment = &depthAttachmentRef;
 
     VkSubpassDependency dependency = {0};
@@ -207,8 +229,7 @@ void createRenderPass
 
     VkAttachmentDescription attachments[2] =
     {
-        colorAttachmentDescription,
-        depthAttachmentDescription
+        colourAD, depthAD
     };
 
     VkRenderPassCreateInfo renderPassCreateInfo = {0};
@@ -230,9 +251,10 @@ void cleanupSwapchain
 (
     const EngineData *engine
 ){
-    vkDestroyImageView(engine.logicalDevice, engine.depthImageView, 0);
-    vkDestroyImage(engine.logicalDevice, engine.depthImage, 0);
-    vkFreeMemory(engine.logicalDevice, engine.depthImageMemory, 0);
+    vkDestroyImageView(engine->vkData->logicalDevice,
+                       engine->vkData->depthImageView, 0);
+    vkDestroyImage(engine->vkData->logicalDevice, engine->vkData->depthImage, 0);
+    vkFreeMemory(engine->vkData->logicalDevice, engine->vkData->depthImageMemory, 0);
 
     for(size_t i = 0; i < pdArrSize(engine->vkData->swapchainFramebuffers); ++i)
     {
@@ -251,8 +273,7 @@ void cleanupSwapchain
 
 void recreateSwapchain
 (
-    EngineData         *engine,
-    const UserSettings *settings
+    EngineData *engine
 ){
     i32 width  = 0;
     i32 height = 0;
@@ -269,7 +290,7 @@ void recreateSwapchain
 
     cleanupSwapchain(engine);
 
-    createSwapchain(engine, settings);
+    createSwapchain(engine);
     createDepthResources(engine);
     createFramebuffers(engine);
 

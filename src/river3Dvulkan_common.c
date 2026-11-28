@@ -250,18 +250,6 @@ f_internal void populateDebugMessengerCreateInfo
     createInfo->pfnUserCallback = debugCallback;
 }
 
-f_internal void setupDebugMessenger
-(
-    EngineData *engine
-){
-
-    VkDebugUtilsMessengerCreateInfoEXT createInfo = {0};
-    populateDebugMessengerCreateInfo(&createInfo);
-
-    VkResult result = CreateDebugUtilsMessengerEXT(engine, &createInfo, 0);
-    RV_ASSERT(result == VK_SUCCESS, "failed to set up debug messenger.");
-}
-
 #endif
 
 f_internal StringView* getRequiredExtensions
@@ -367,30 +355,30 @@ void vkInit
 (
     EngineData *engine
 ){
-    createInstance(engine);
+    rvCreateInstance(engine);
 
     #ifdef DEBUG
-        setupDebugMessenger(engine);
+        rvSetupDebugMessenger(engine);
     #endif
 
     createSurface(engine);
     pickPhysicalDevice(engine);
     createLogicalDevice(engine);
 
-    createSwapchain(engine, settings);
+    createSwapchain(engine);
 
     createRenderPass(engine);
     createDescriptorSetLayout(engine);
-    createGraphicsPipeline(engine, manifest);
+    createGraphicsPipeline(engine);
 
     createCommandPools(engine);
     createDepthResources(engine);
     createFramebuffers(engine);
 
-    createTextureImage(engine, manifest);
+    createTextureImage(engine);
     createTextureSampler(engine);
 
-    loadModel(engine, manifest.projectModelPath);
+    loadModel(engine, engine->config.projectModelPath);
     createVertexBuffer(engine);
     createUniformBuffers(engine);
 

@@ -4,6 +4,7 @@
 #include "pd_string_view.h"
 
 #include <vulkan/vulkan_core.h>
+#include <GLFW/glfw3.h>
 
 #define bool  _Bool
 #define true  1
@@ -13,9 +14,9 @@
 #define s_global      static
 #define f_internal    static
 
-#define ENGINE_NAME "river3D";
+#define ENGINE_NAME "river3D"
 //maybe get rid of this in the future
-#define MAX_FRAMES_IN_FLIGHT 2;
+#define MAX_FRAMES_IN_FLIGHT 2
 
 #ifdef BUILD_LINUX
     #include <X11/Xlib.h>
@@ -133,7 +134,7 @@ typedef struct VulkanData
     VkCommandPool                    graphicsCommandPool;
     VkCommandPool                    transferCommandPool;
     VkDescriptorPool                 descriptorPool;
-    VkCommandBuffer                  commandBuffers;
+    VkCommandBuffer                  *commandBuffers;
     VkQueue                          graphicsQueue;
     VkQueue                          presentQueue;
     VkQueue                          transferQueue;
@@ -184,6 +185,7 @@ typedef struct EngineData
 {
     StringView        windowName;
     bool              framebufferResized;
+    GLFWwindow        *window;
     VulkanData        *vkData;
     RiverConfig       config;
 
@@ -192,7 +194,8 @@ typedef struct EngineData
     Screen            *screen;
     XRenderPictFormat *format;
     Visual            *visual;
-    Window            window;
+    // TODO: replace glfw!
+    // Window            window;
     GC                context;
     Picture           blitDstPict;
 #endif
@@ -218,17 +221,17 @@ extern void vkShutdown
     EngineData *engine
 );
 
-extern void drawFrame
+extern void rvDrawFrame
 (
     EngineData *engine
 );
 
-extern void riverSetupLog
+extern void rvSetupLog
 (
     const StringView path
 );
 
-extern void riverCloseLog
+extern void rvCloseLog
 (
     void
 );
@@ -251,6 +254,16 @@ extern void riverLog
 (
     const StringView text,
     const u08        level
+);
+
+extern void rvSetupDebugMessenger
+(
+    EngineData *engine
+);
+
+void rvCreateInstance
+(
+    EngineData *engine
 );
 
 #endif

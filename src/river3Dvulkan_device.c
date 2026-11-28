@@ -168,30 +168,30 @@ SwapchainSupportDetails querySwapchainSupport
     const VkPhysicalDevice *physicalDevice,
     const VkSurfaceKHR     *surface
 ){
-    SwapchainSupportDetails details = {0};
-    u32                formatCount = 0;
-    u32                presentModeCount = 0;
+    u32 formatCount      = 0;
+    u32 presentModeCount = 0;
 
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &details.capabilities);
-    vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, 0);
-    vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, &presentModeCount, 0);
+    SwapchainSupportDetails details = {0};
+
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(*physicalDevice, *surface,
+                                              &details.capabilities);
+    vkGetPhysicalDeviceSurfaceFormatsKHR(*physicalDevice, *surface, &formatCount, 0);
+    vkGetPhysicalDeviceSurfacePresentModesKHR(*physicalDevice, *surface,
+                                              &presentModeCount, 0);
 
     if(0 != formatCount)
     {
-        details.formats.resize(formatCount);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice,
-                                             surface,
-                                             &formatCount,
-                                             details.formats.data());
+        pdArrReserve(details.formats, formatCount);
+        vkGetPhysicalDeviceSurfaceFormatsKHR(*physicalDevice, *surface,
+                                             &formatCount, details.formats);
     }
 
-    if(0 != presentModeCount)
+    if(presentModeCount)
     {
-        details.presentModes.resize(presentModeCount);
-        vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice,
-                                                  surface,
+        pdArrReserve(details.presentModes, presentModeCount);
+        vkGetPhysicalDeviceSurfacePresentModesKHR(*physicalDevice, *surface,
                                                   &presentModeCount,
-                                                  details.presentModes.data());
+                                                  details.presentModes);
     }
 
     return details;
@@ -213,7 +213,7 @@ void pickPhysicalDevice
     pdArrReserve(devices, deviceCount);
     std::multimap<u32, VkPhysicalDevice> suitabilityCandidates;
 
-    vkEnumeratePhysicalDevices(engine.instance, &deviceCount, devices.data());
+    vkEnumeratePhysicalDevices(engine->vkData->instance, &deviceCount, devices);
 
     for(const auto& device : devices)
     {
@@ -227,7 +227,7 @@ void pickPhysicalDevice
     }
     else
     {
-        riverLog("failed to find a suitable GPU!", RIV_LOG_LEVEL_ASSERT);
+        RV_WARN("failed to find a suitable GPU!");
     }
 }
 
