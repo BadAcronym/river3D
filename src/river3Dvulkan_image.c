@@ -3,7 +3,7 @@
 
 #include "imgsurf_main.h"
 
-#include "vulkan/vulkan_core.h"
+#include <vulkan/vulkan_core.h>
 
 f_internal void copyBufferToImage
 (
@@ -13,13 +13,15 @@ f_internal void copyBufferToImage
     const u32      *width,
     const u32      *height
 ){
-    VkCommandBuffer commandBuffer = setupCommandBuffer(engine, engine.graphicsCommandPool);
+    VkCommandBuffer commandBuffer = setupCommandBuffer(engine,
+                                                       engine->vkData->graphicsCommandPool);
 
     VkBufferImageCopy region = {0};
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.layerCount = 1;
-    region.imageOffset                 = { 0, 0, 0 };
-    region.imageExtent                 = { width, height, 1 };
+    region.imageExtent.width           = *width;
+    region.imageExtent.height          = *height;
+    region.imageExtent.depth           = 1
 
     vkCmdCopyBufferToImage(commandBuffer, *buffer, *image,
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
@@ -282,13 +284,13 @@ void createImage
     const EngineData            *engine,
     const u32                   *width,
     const u32                   *height,
-    const u32                   *mipLevels,
-    const VkFormat              *format,
-    const VkImageTiling         *tiling,
-    const VkImageUsageFlags     *usage,
-    const VkMemoryPropertyFlags *memPropFlags,
-    VkImage                     *image,
-    VkDeviceMemory              *imageMem
+    const u32                   mipLevels,
+    const VkFormat              format,
+    const VkImageTiling         tiling,
+    const VkImageUsageFlags     usage,
+    const VkMemoryPropertyFlags memPropFlags,
+    VkImage                     image,
+    VkDeviceMemory              imageMem
 ){
     VkImageCreateInfo imageCreateInfo = {0};
     imageCI.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -318,10 +320,12 @@ void createImage
     VkMemoryAllocateInfo mAllocInfo = {0};
     mAllocInfo.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     mAllocInfo.allocationSize  = imageMemRequirements.size;
-    mAllocInfo.memoryTypeIndex = findSuitableMemoryType(engine, imageMemRequirements.memoryTypeBits, memPropFlags);
+    mAllocInfo.memoryTypeIndex = findSuitableMemoryType(engine,
+                                                        imageMemRequirements.memoryTypeBits,
+                                                        memPropFlags);
 
-    result = vkAllocateMemory(engine.logicalDevice, &mAllocInfo, 0, &imageMem);
-    RIV_ASSERT_VK_SUCCESS(result, "failed to allocate image memory!");
+    result = vkAllocateMemory(engine->vkData->logicalDevice, &mAllocInfo, 0, &imageMem);
+    RV_ASSERT(result == VK_SUCCESS, "failed to allocate image memory!");
 
     vkBindImageMemory(engine.logicalDevice, image, imageMem, 0);
 }
@@ -330,9 +334,9 @@ VkImageView createImageView
 (
     const EngineData         *engine,
     const VkImage            *image,
-    const u32                *mipLevels,
-    const VkFormat           *format,
-    const VkImageAspectFlags *aspectFlags
+    const u32                mipLevels,
+    const VkFormat           format,
+    const VkImageAspectFlags aspectFlags
 ){
     VkImageViewCreateInfo viewCI = {0};
     viewCI.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;

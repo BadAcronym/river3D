@@ -408,10 +408,16 @@ void createSyncObjects
 (
     EngineData *engine
 ){
+    u64 swapSize = pdArrSize(engine->vkData->swapchainImages);
+
     // TODO: make these dynamic arrays and set the null handles manually
-    engine->vkData->imageReadyForWriteSemaphores.resize(engine.swapchainImages.size(), VK_NULL_HANDLE);
-    engine->vkData->imageReadyForPresentSemaphores.resize(engine.swapchainImages.size(), VK_NULL_HANDLE);
-    engine->vkData->inFlightFences.resize(engine.swapchainImages.size(), VK_NULL_HANDLE);
+    pdArrReserve(engine->vkData->iRWSemaphores,  swapSize);
+    pdArrReserve(engine->vkData->iRPSemaphores,  swapSize);
+    pdArrReserve(engine->vkData->inFlightFences, swapSize);
+
+    memset(engine->vkData->iRWSemaphores,  0, swapSize);
+    memset(engine->vkData->iRPSemaphores,  0, swapSize);
+    memset(engine->vkData->inFlightFences, 0, swapSize);
 
     VkSemaphoreCreateInfo semaphoreInfo = {0};
     semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -421,75 +427,80 @@ void createSyncObjects
     fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
     VkResult result = vkCreateSemaphore(engine->vkData->logicalDevice,
-                                        &semaphoreInfo, 0, &engine.acquireSemaphore);
+                                        &semaphoreInfo, 0,
+                                        &engine->vkData->acquireSemaphore);
+
     RV_ASSERT(result == VK_SUCCESS, "failed to create acquireSemaphore.");
 
     for(u64 i = 0; i < pdArrSize(engine->vkData->swapchainImages); ++i)
     {
         VkResult result = vkCreateSemaphore(engine->vkData->logicalDevice,
                                             &semaphoreInfo, 0,
-                                            &engine->vkData->imageReadyForPresentSemaphores[i]);
+                                            &engine->vkData->iRPSemaphores[i]);
 
         RV_ASSERT(result == VK_SUCCESS,
                   "failed to create imageReadyForPresentSemaphore No. %" PRIu64, i);
 
-        if(engine->vkData->imageReadyForWriteSemaphores[i] == VK_NULL_HANDLE)
+        if(engine->vkData->iRWSemaphores[i] == VK_NULL_HANDLE)
         {
             VkResult result = vkCreateSemaphore(engine->vkData->logicalDevice,
                                                 &semaphoreInfo,
                                                 0,
-                                                &engine.imageReadyForWriteSemaphores[i]);
+                                                &engine->vkData->iRWSemaphores[i]);
 
             RV_ASSERT(result, "failed to create imageReadyForWriteSemaphore No. %"
                       PRIu64, i);
         }
 
-        if(engine.inFlightFences[i] == VK_NULL_HANDLE)
+        if(engine->vkData->inFlightFences[i] == VK_NULL_HANDLE)
         {
-            VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceInfo, 0, &engine.inFlightFences[i]);
-            RV_ASSERT(result == VK_SUCCESS, "failed to create inFlightFence No. %"PRIu64, i);
+            VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceInfo,
+                                            0, &engine->vkData->inFlightFences[i]);
+            RV_ASSERT(result == VK_SUCCESS, "failed to create inFlightFence No. %"
+                      PRIu64, i);
         }
     }
 }
 
 void createDescriptorSetLayout
 (
-    EngineData &engine
+    EngineData *engine
 ){
-    VkDescriptorSetLayoutBinding uniformBufferLayoutBinding = {0};
-    uniformBufferLayoutBinding.binding            = 0;
-    uniformBufferLayoutBinding.descriptorCount    = 1;
-    uniformBufferLayoutBinding.descriptorType     = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    uniformBufferLayoutBinding.pImmutableSamplers = 0;
-    uniformBufferLayoutBinding.stageFlags         = VK_SHADER_STAGE_VERTEX_BIT;
+    VkDescriptorSetLayoutBinding uniformBufferLB = {0};
+    uniformBufferLB.binding            = 0;
+    uniformBufferLB.descriptorCount    = 1;
+    uniformBufferLB.descriptorType     = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    uniformBufferLB.pImmutableSamplers = 0;
+    uniformBufferLB.stageFlags         = VK_SHADER_STAGE_VERTEX_BIT;
 
-    VkDescriptorSetLayoutBinding textureSamplerLayoutBinding = {0};
-    textureSamplerLayoutBinding.binding            = 1;
-    textureSamplerLayoutBinding.descriptorCount    = 1;
-    textureSamplerLayoutBinding.descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    textureSamplerLayoutBinding.pImmutableSamplers = 0;
-    textureSamplerLayoutBinding.stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT;
+    VkDescriptorSetLayoutBinding textureSamplerLB = {0};
+    textureSamplerLB.binding            = 1;
+    textureSamplerLB.descriptorCount    = 1;
+    textureSamplerLB.descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    textureSamplerLB.pImmutableSamplers = 0;
+    textureSamplerLB.stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT;
 
-    std::array<VkDescriptorSetLayoutBinding, 2> bindings =
+    VkDescriptorSetLayoutBinding bindings[2] =
     {
-        uniformBufferLayoutBinding,
-        textureSamplerLayoutBinding
+        uniformBufferLB,
+        textureSamplerLB
     };
 
     VkDescriptorSetLayoutCreateInfo dscLCI = {0};
     dscLCI.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dscLCI.bindingCount = static_cast<u32>(bindings.size());
-    dscLCI.pBindings    = bindings.data();
+    dscLCI.bindingCount = 2;
+    dscLCI.pBindings    = bindings;
 
-    VkResult result = vkCreateDescriptorSetLayout(engine->vkData->logicalDevice, &dscLCI, 0,
-                                                  &engine.descriptorSetLayout);
+    VkResult result = vkCreateDescriptorSetLayout(engine->vkData->logicalDevice,
+                                                  &dscLCI, 0,
+                                                  &engine->vkData->descriptorSetLayout);
 
-    RIV_ASSERT_VK_SUCCESS(result, "failed to create descriptor set layout!");
+    RV_ASSERT(result == VK_SUCCESS, "failed to create descriptor set layout!");
 }
 
 void createDescriptorPool
 (
-    EngineData &engine
+    EngineData *engine
 ){
     VkDescriptorPoolSize poolSizes[2] = {0};
     poolSizes[0].type            = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -499,9 +510,9 @@ void createDescriptorPool
 
     VkDescriptorPoolCreateInfo descriptorPoolCreateInfo = {0};
     descriptorPoolCreateInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    descriptorPoolCreateInfo.poolSizeCount = static_cast<u32>(poolSizes.size());
-    descriptorPoolCreateInfo.pPoolSizes    = poolSizes.data();
-    descriptorPoolCreateInfo.maxSets       = static_cast<u32>(MAX_FRAMES_IN_FLIGHT);
+    descriptorPoolCreateInfo.poolSizeCount = (u32)(pdArrSize(poolSizes));
+    descriptorPoolCreateInfo.pPoolSizes    = poolSizes;
+    descriptorPoolCreateInfo.maxSets       = (u32)(MAX_FRAMES_IN_FLIGHT);
     descriptorPoolCreateInfo.flags         = 0;
 
     VkResult result = vkCreateDescriptorPool(engine->vkData->logicalDevice,
@@ -514,31 +525,38 @@ void createDescriptorSets
 (
     EngineData *engine
 ){
-    std::vector<VkDescriptorSetLayout> setLayouts(MAX_FRAMES_IN_FLIGHT, engine.descriptorSetLayout);
+    VkDescriptorSetLayout *setLayouts = 0;
+    pdArrReserve(setLayouts, MAX_FRAMES_IN_FLIGHT);
+
+    for(u08 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
+    {
+        pdArrPush(setLayouts, engine->vkData->descriptorSetLayout);
+    }
 
     VkDescriptorSetAllocateInfo descriptorSetAllocInfo = {0};
     descriptorSetAllocInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     descriptorSetAllocInfo.descriptorPool     = engine->vkData->descriptorPool;
     descriptorSetAllocInfo.descriptorSetCount = (u32)(MAX_FRAMES_IN_FLIGHT);
-    descriptorSetAllocInfo.pSetLayouts        = setLayouts.data();
+    descriptorSetAllocInfo.pSetLayouts        = setLayouts;
 
-    engine.descriptorSets.resize(MAX_FRAMES_IN_FLIGHT);
+    pdArrReserve(engine->vkData->descriptorSets, MAX_FRAMES_IN_FLIGHT);
     VkResult result = vkAllocateDescriptorSets(engine->vkData->logicalDevice,
                                                &descriptorSetAllocInfo,
                                                engine->vkData->descriptorSets);
+
     RV_ASSERT(result == VK_SUCCESS, "failed to allocate descriptor sets!");
 
     for(size i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
     {
         VkDescriptorBufferInfo descriptorBufferInfo = {0};
-        descriptorBufferInfo.buffer = engine.uniformBuffers[i];
+        descriptorBufferInfo.buffer = engine->vkData->uniformBuffers[i];
         descriptorBufferInfo.offset = 0;
         descriptorBufferInfo.range  = sizeof(UniformBufferObject);
 
         VkDescriptorImageInfo descriptorImageInfo = {0};
         descriptorImageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        descriptorImageInfo.imageView   = engine.textureImageView;
-        descriptorImageInfo.sampler     = engine.textureSampler;
+        descriptorImageInfo.imageView   = engine->vkData->textureImageView;
+        descriptorImageInfo.sampler     = engine->vkData->textureSampler;
 
         VkWriteDescriptorSet uniformWriteDescriptorSet = {0};
         uniformWriteDescriptorSet.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;

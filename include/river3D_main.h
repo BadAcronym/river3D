@@ -50,6 +50,10 @@
     #define RV_MOUSE3 0x10
 #endif
 
+#define RV_OFFSET_VERTEX_POS     0
+#define RV_OFFSET_VERTEX_TEXTURE 12
+#define RV_OFFSET_VERTEX_COLOUR  20
+
 typedef struct Vertex
 {
     i32 x;

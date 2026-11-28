@@ -46,10 +46,10 @@ extern void loadModel
 extern void createBuffer
 (
     const EngineData            *engine,
-    const VkDeviceSize          *bufferSize,
+    const VkDeviceSize          bufferSize,
     const VkBufferUsageFlags    *usageFlags,
     const VkMemoryPropertyFlags *memPropFlags,
-    VkBuffer                    *buffer,
+    VkBuffer                    buffer,
     VkDeviceMemory              *bufferMemory,
     const u32                   *uniqueQueueFamilies // was a const std::set
 );
@@ -80,8 +80,8 @@ extern VkFormat findSupportedFormat
 (
     const EngineData           *engine,
     const VkFormat             *candidates,
-    const VkImageTiling        *tiling,
-    const VkFormatFeatureFlags *features
+    const VkImageTiling        tiling,
+    const VkFormatFeatureFlags features
 );
 
 extern void updateUniformBuffer
@@ -95,7 +95,7 @@ extern VkVertexInputBindingDescription getVertexBindingDescription
     void
 );
 
-extern VkVertexInputAttributeDescription* getVertexAttributeDescriptions
+extern VkVertexInputAttributeDescription *getVertexAttributeDescriptions
 (
     void
 );
@@ -105,22 +105,22 @@ extern void createImage
     const EngineData            *engine,
     const u32                   *width,
     const u32                   *height,
-    const u32                   *mipLevels,
-    const VkFormat              *format,
-    const VkImageTiling         *tiling,
-    const VkImageUsageFlags     *usage,
-    const VkMemoryPropertyFlags *memPropFlags,
-    VkImage                     *image,
-    VkDeviceMemory              *imageMem
+    const u32                   mipLevels,
+    const VkFormat              format,
+    const VkImageTiling         tiling,
+    const VkImageUsageFlags     usage,
+    const VkMemoryPropertyFlags memPropFlags,
+    VkImage                     image,
+    VkDeviceMemory              imageMem
 );
 
 extern VkImageView createImageView
 (
     const EngineData         *engine,
     const VkImage            *image,
-    const u32                *mipLevels,
-    const VkFormat           *format,
-    const VkImageAspectFlags *aspectFlags
+    const u32                mipLevels,
+    const VkFormat           format,
+    const VkImageAspectFlags aspectFlags
 );
 
 extern void createTextureImage
