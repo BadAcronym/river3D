@@ -1,6 +1,8 @@
 BuildRules*
 .cache*
 
+vendor/glfw*
+
 build/
 bin/
 obj/
