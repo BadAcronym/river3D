@@ -47,8 +47,8 @@ extern void createBuffer
 (
     const EngineData            *engine,
     const VkDeviceSize          bufferSize,
-    const VkBufferUsageFlags    *usageFlags,
-    const VkMemoryPropertyFlags *memPropFlags,
+    const VkBufferUsageFlags    usageFlags,
+    const VkMemoryPropertyFlags memPropFlags,
     VkBuffer                    buffer,
     VkDeviceMemory              *bufferMemory,
     const u32                   *uniqueQueueFamilies // was a const std::set
@@ -137,10 +137,10 @@ extern void transitionImageLayout
 (
     EngineData          *engine,
     const VkImage       *image,
-    const u32           *mipLevels,
-    const VkFormat      *format,
-    const VkImageLayout *oldLayout,
-    const VkImageLayout *newLayout
+    const u32           mipLevels,
+    const VkFormat      format,
+    const VkImageLayout oldLayout,
+    const VkImageLayout newLayout
 );
 
 extern void createGraphicsPipeline

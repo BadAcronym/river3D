@@ -333,16 +333,16 @@ VkCommandBuffer setupCommandBuffer
 void flushCommandBuffer
 (
     const EngineData      *engine,
-    const VkCommandBuffer *commandBuffer,
-    const VkCommandPool   *commandPool,
-    const VkQueue         *queue
+    const VkCommandBuffer commandBuffer,
+    const VkCommandPool   commandPool,
+    const VkQueue         queue
 ){
-    vkEndCommandBuffer(*commandBuffer);
+    vkEndCommandBuffer(commandBuffer);
 
     VkSubmitInfo singleTimeSubmitInfo = {0};
     singleTimeSubmitInfo.sType              = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     singleTimeSubmitInfo.commandBufferCount = 1;
-    singleTimeSubmitInfo.pCommandBuffers    = commandBuffer;
+    singleTimeSubmitInfo.pCommandBuffers    = &commandBuffer;
 
     VkFence queueFence = 0;
 
@@ -352,11 +352,11 @@ void flushCommandBuffer
     VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceCI, 0, &queueFence);
     RV_ASSERT(result == VK_SUCCESS, "failed to create queue fence!");
 
-    vkQueueSubmit(*queue, 1, &singleTimeSubmitInfo, queueFence);
+    vkQueueSubmit(queue, 1, &singleTimeSubmitInfo, queueFence);
 
     vkWaitForFences(engine->vkData->logicalDevice, 1, &queueFence, VK_TRUE, UINT64_MAX);
 
-    vkFreeCommandBuffers(engine->vkData->logicalDevice, *commandPool, 1, commandBuffer);
+    vkFreeCommandBuffers(engine->vkData->logicalDevice, commandPool, 1, &commandBuffer);
     vkDestroyFence(engine->vkData->logicalDevice, queueFence, 0);
 }
 
@@ -391,16 +391,18 @@ void cleanupSyncObjects
 
         vkDestroySemaphore(engine->vkData->logicalDevice, engine->vkData->iRPSemaphores[i], 0);
         engine->vkData->iRPSemaphores[i] = VK_NULL_HANDLE;
-        riverLog("destroyed iRPSemaphore No. %"PRIu64, i);
+        // riverLog("destroyed iRPSemaphore No. %"PRIu64, i);
+        RV_TRACE("destroyed iRPSemaphore No. %"PRIu64, i);
 
         vkDestroyFence(engine->vkData->logicalDevice, engine->vkData->inFlightFences[i], 0);
         engine->vkData->inFlightFences[i] = VK_NULL_HANDLE;
-        riverLog("destroyed inFlightFence No. %"PRIu64, i);
+        // riverLog("destroyed inFlightFence No. %"PRIu64, i);
+        RV_TRACE("destroyed inFlightFence No. %"PRIu64, i);
     }
 
     vkDestroySemaphore(engine->vkData->logicalDevice, engine->vkData->acquireSemaphore,
                        0);
-    engine.acquireSemaphore = VK_NULL_HANDLE;
+    engine->vkData->acquireSemaphore = VK_NULL_HANDLE;
     RV_TRACE("destroyed acquireSemaphore.");
 }
 

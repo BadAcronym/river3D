@@ -118,8 +118,8 @@ void createBuffer
 (
     const EngineData            *engine,
     const VkDeviceSize          bufferSize,
-    const VkBufferUsageFlags    *usageFlags,
-    const VkMemoryPropertyFlags *memPropFlags,
+    const VkBufferUsageFlags    usageFlags,
+    const VkMemoryPropertyFlags memPropFlags,
     VkBuffer                    buffer,
     VkDeviceMemory              *bufferMemory,
     const u32                   *uniqueQueueFamilies
@@ -127,7 +127,7 @@ void createBuffer
     VkBufferCreateInfo bufferInfo = {0};
     bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
     bufferInfo.size  = bufferSize;
-    bufferInfo.usage = *usageFlags;
+    bufferInfo.usage = usageFlags;
 
     if(pdArrSize(uniqueQueueFamilies) > 1)
     {
@@ -161,7 +161,7 @@ void createBuffer
     allocInfo.allocationSize  = memRequirements.size;
     allocInfo.memoryTypeIndex = findSuitableMemoryType(engine,
                                                        &memRequirements.memoryTypeBits,
-                                                       memPropFlags);
+                                                       &memPropFlags);
 
     result = vkAllocateMemory(engine->vkData->logicalDevice, &allocInfo, 0,
                               bufferMemory);
@@ -215,7 +215,7 @@ void createVertexBuffer
     createBuffer(engine, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                  stagingBuffer,
-                 stagingBufferMemory,
+                 &stagingBufferMemory,
                  queueFamilies);
 
     void* data = 0;
@@ -236,9 +236,9 @@ void createVertexBuffer
                  VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
                  VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                  engine->vkData->vertexBuffer,
-                 engine->vkData->vertexBufferMemory, queueFamilies);
+                 &engine->vkData->vertexBufferMemory, queueFamilies);
 
-    copyBuffer(engine->vkData->stagingBuffer, engine->vkData->vertexBuffer, bufferSize);
+    copyBuffer(engine, &stagingBuffer, &engine->vkData->vertexBuffer, &bufferSize);
 
     vkDestroyBuffer(engine->vkData->logicalDevice, stagingBuffer, 0);
     vkFreeMemory(engine->vkData->logicalDevice, stagingBufferMemory, 0);
@@ -267,7 +267,7 @@ void createUniformBuffers
                      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                      VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                      engine->vkData->uniformBuffers[i],
-                     engine->vkData->uniformBuffersMemory[i],
+                     &engine->vkData->uniformBuffersMemory[i],
                      uniqueFamilyIndices);
 
         vkMapMemory(engine->vkData->logicalDevice,
@@ -360,7 +360,7 @@ void createDepthResources
                                                      depthFormat,
                                                      VK_IMAGE_ASPECT_DEPTH_BIT);
 
-    transitionImageLayout(engine, engine->depthImage, 1, depthFormat,
+    transitionImageLayout(engine, engine->vkData->depthImage, 1, depthFormat,
                           VK_IMAGE_LAYOUT_UNDEFINED,
                           VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
 }
