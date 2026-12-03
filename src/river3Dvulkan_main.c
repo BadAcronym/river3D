@@ -230,17 +230,21 @@ void rvDestroyDebugUtilsMessengerEXT
     VkDebugUtilsMessengerEXT    messenger,
     const VkAllocationCallbacks *pAllocator
 ){
-    auto func = (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT");
+    vkDestroyMsgr func = (vkDestroyMsgr)
+        vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT");
     if(func)
     {
         func(instance, messenger, pAllocator);
     }
 }
 
-void rvCreateSurface()
-{
-    if(glfwCreateWindowSurface(instance, window::pWindow, 0, &swap::surface) != VK_SUCCESS)
-    {
+void rvCreateSurface
+(
+    EngineData *engine
+){
+    if(glfwCreateWindowSurface(engine->vkData->instance, engine->window, 0,
+                               &engine->vkData->surface) != VK_SUCCESS
+    ){
         RV_ERROR("failed to create window surface!");
     }
     else
@@ -251,11 +255,12 @@ void rvCreateSurface()
 
 void rvCreateFramebuffers
 (
-    void
+    EngineData *engine
 ){
-    swapchainFramebuffers.reserve(swapchainImageViews.size());
+    pdArrReserve(engine->vkData->swapchainFramebuffers,
+                 pdArrSize(engine->vkData->swapchainImageViews));
 
-    for(size_t i = 0; i < swapchainImageViews.size(); ++i)
+    for(u64 i = 0; i < pdArrSize(engine->vkData->swapchainImageViews); ++i)
     {
         VkImageView attachments[] = { swapchainImageViews[i] };
 
@@ -264,12 +269,12 @@ void rvCreateFramebuffers
         framebufferInfo.renderPass      = engine->vkData->renderPass;
         framebufferInfo.attachmentCount = 1;
         framebufferInfo.pAttachments    = attachments;
-        framebufferInfo.width           = swapchainExtent.width;
-        framebufferInfo.height          = swapchainExtent.height;
+        framebufferInfo.width           = engine->vkData->swapchainExtent.width;
+        framebufferInfo.height          = engine->vkData->swapchainExtent.height;
         framebufferInfo.layers          = 1;
 
         if(vkCreateFramebuffer(engine->vkData->logicalDevice, &framebufferInfo, 0,
-                               &swapchainFramebuffers[i]) != VK_SUCCESS
+                               &engine->vkData->swapchainFramebuffers[i]) != VK_SUCCESS
         ){
             RV_ERROR("failed to create framebuffer!");
         }
@@ -282,16 +287,22 @@ void rvCreateFramebuffers
 
 void rvCreateCommandPool
 (
-    void
+    EngineData *engine
 ){
-    QueueFamilyIndices queueFamilyIndices = findQueueFamilies(physicalDevice);
+    QueueFamilyIndices queueFamilyIndices = findQueueFamilies(engine);
 
     VkCommandPoolCreateInfo poolInfo = {0};
     poolInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     poolInfo.flags            = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    poolInfo.queueFamilyIndex = queueFamilyIndices.graphicsFamily.value();
+    // TESTING: unsure if this is correct
+    // poolInfo.queueFamilyIndex = queueFamilyIndices.graphicsFamily.value();
+    poolInfo.queueFamilyIndex = queueFamilyIndices.graphicsIndex;
 
-    if((vkCreateCommandPool(device::logicalDevice, &poolInfo, 0, &pipeline::commandPool)) != VK_SUCCESS)
+    // TESTING: unsure
+    // if((vkCreateCommandPool(engine->vkData->logicalDevice, &poolInfo, 0,
+    //                         &pipeline::commandPool)) != VK_SUCCESS)
+    if((vkCreateCommandPool(engine->vkData->logicalDevice, &poolInfo, 0,
+                            &engine->vkData->graphicsCommandPool)) != VK_SUCCESS)
     {
         RV_ERROR("failed to create command pool!");
     }
@@ -303,7 +314,7 @@ void rvCreateCommandPool
 
 void rvCreateCommandBuffer
 (
-    void
+    EngineData *engine
 ){
     VkCommandBufferAllocateInfo allocInfo = {0};
     allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
@@ -311,7 +322,9 @@ void rvCreateCommandBuffer
     allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     allocInfo.commandBufferCount = 1;
 
-    if(vkAllocateCommandBuffers(device::logicalDevice, &allocInfo, &pipeline::commandBuffer) != VK_SUCCESS)
+    // TESTING: unsure
+    if(vkAllocateCommandBuffers(engine->vkData->logicalDevice, &allocInfo,
+                                &pipeline::commandBuffer) != VK_SUCCESS)
     {
         RV_ERROR("failed to allocate command buffers!");
     }
@@ -323,6 +336,7 @@ void rvCreateCommandBuffer
 
 void rvRecordCommandBuffer
 (
+    EngineData      *engine,
     VkCommandBuffer commandBuffer,
     u32             imageIndex
 ){
@@ -338,30 +352,30 @@ void rvRecordCommandBuffer
 
     VkRenderPassBeginInfo renderPassInfo = {0};
     renderPassInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    renderPassInfo.renderPass        = pipeline::renderPass;
-    renderPassInfo.framebuffer       = swapChainFramebuffers[imageIndex];
-    renderPassInfo.renderArea.offset = {0, 0};
-    renderPassInfo.renderArea.extent = swapChainExtent;
+    renderPassInfo.renderPass        = engine->vkData->renderPass;
+    renderPassInfo.framebuffer       = engine->vkData->swapchainFramebuffers[imageIndex];
+    // renderPassInfo.renderArea.offset = {0, 0};
+    renderPassInfo.renderArea.extent = engine->vkData->swapchainExtent;
     renderPassInfo.clearValueCount   = 1;
     renderPassInfo.pClearValues      = &clearColor;
 
     vkCmdBeginRenderPass(commandBuffer, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                      pipeline::graphicsPipeline);
+                      engine->vkData->graphicsPipeline);
 
-    VkViewport viewport {0};
+    VkViewport viewport = {0};
     viewport.x        = 0.0f;
     viewport.y        = 0.0f;
-    viewport.width    = (f32)(swapChainExtent.width);
-    viewport.height   = (f32)(swapChainExtent.height);
+    viewport.width    = (f32)(engine->vkData->swapchainExtent.width);
+    viewport.height   = (f32)(engine->vkData->swapchainExtent.height);
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
 
     vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
 
     VkRect2D scissor = {0};
-    scissor.offset = {0, 0};
-    scissor.extent = swapChainExtent;
+    // scissor.offset = {0, 0};
+    scissor.extent = engine->vkData->swapchainExtent;
 
     vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
@@ -378,7 +392,7 @@ void rvRecordCommandBuffer
 
 void rvCreateSyncObjects
 (
-    void
+    EngineData *engine
 ){
     VkSemaphoreCreateInfo semaphoreInfo = {0};
     semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
@@ -387,14 +401,15 @@ void rvCreateSyncObjects
     fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
     fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
 
-    if((vkCreateSemaphore(logicalDevice, &semaphoreInfo, 0, &imageAvailableSemaphore)) != VK_SUCCESS ||
-       (vkCreateSemaphore(logicalDevice, &semaphoreInfo, 0, &renderFinishedSemaphore)) != VK_SUCCESS
+    if((vkCreateSemaphore(engine->vkData->logicalDevice, &semaphoreInfo, 0,
+                          &engine->vkData->imageAvailableSemaphore)) != VK_SUCCESS ||
+       (vkCreateSemaphore(engine->vkData->logicalDevice, &semaphoreInfo, 0, &renderFinishedSemaphore)) != VK_SUCCESS
     ){
         RV_ERROR("failed to create semaphores!");
     }
     else
     {
-        RV_DEBUG("Successfully created semaphores.", 0, 1);
+        RV_DEBUG("Successfully created semaphores.");
     }
 
     if((vkCreateFence(engine->vkData->logicalDevice, &fenceInfo, 0,

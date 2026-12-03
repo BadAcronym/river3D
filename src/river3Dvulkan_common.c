@@ -446,21 +446,18 @@ void drawFrame
 (
     EngineData *engine
 ){
-    vkWaitForFences(engine->vkData->logicalDevice,
-                    1, &engine->vkData->inFlightFences[currentFrame],
-                    VK_TRUE, UINT64_MAX);
+    vkWaitForFences(engine->vkData->logicalDevice, 1,
+                    &engine->vkData->inFlightFences[currentFrame], VK_TRUE, UINT64_MAX);
 
     u32 imageIndex = 0;
-
     VkResult result = vkAcquireNextImageKHR(engine->vkData->logicalDevice,
-                                            engine->vkData->swapchain,
-                                            UINT64_MAX,
+                                            engine->vkData->swapchain, UINT64_MAX,
                                             engine->vkData->acquireSemaphore,
                                             VK_NULL_HANDLE, &imageIndex);
 
     if(result == VK_ERROR_OUT_OF_DATE_KHR)
     {
-        recreateSwapchain(engine, settings);
+        recreateSwapchain(engine);
         return;
     }
     else if(result != VK_SUBOPTIMAL_KHR)
@@ -477,7 +474,7 @@ void drawFrame
     recordCommandBuffer(engine, engine->vkData->commandBuffers[currentFrame],
                         imageIndex);
 
-    std::array<VkSemaphore, 1> waitSemaphores =
+    VkSemaphore waitSemaphores[1] =
     {
         engine.acquireSemaphore
     };
@@ -495,17 +492,17 @@ void drawFrame
 
     VkSubmitInfo drawSubmitInfo = {0};
     drawSubmitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    drawSubmitInfo.waitSemaphoreCount   = (u32)(pdArrSize(waitSemaphores));
+    drawSubmitInfo.waitSemaphoreCount   = sizeof waitSemaphores
     drawSubmitInfo.pWaitSemaphores      = waitSemaphores;
-    drawSubmitInfo.signalSemaphoreCount = (u32)(pdArrSize(signalSemaphores));
+    drawSubmitInfo.signalSemaphoreCount = sizeof signalSemaphores
     drawSubmitInfo.pSignalSemaphores    = signalSemaphores;
     drawSubmitInfo.pWaitDstStageMask    = waitStages;
     drawSubmitInfo.commandBufferCount   = 1;
     drawSubmitInfo.pCommandBuffers      = &engine->vkData->commandBuffers[currentFrame];
 
-    result = vkQueueSubmit(engine->vkData->graphicsQueue,
-                           1, &drawSubmitInfo,
+    result = vkQueueSubmit(engine->vkData->graphicsQueue, 1, &drawSubmitInfo,
                            engine->vkData->inFlightFences[currentFrame]);
+
     RV_ASSERT(result == VK_SUCCESS, "failed to submit draw command buffer!");
 
     VkSwapchainKHR swapchains[1] =
@@ -517,7 +514,7 @@ void drawFrame
     presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     presentInfo.waitSemaphoreCount = 1;
     presentInfo.pWaitSemaphores    = &engine.imageReadyForPresentSemaphores[imageIndex];
-    presentInfo.swapchainCount     = 1;
+    presentInfo.swapchainCount     = sizeof swapchains;
     presentInfo.pSwapchains        = swapchains;
     presentInfo.pImageIndices      = &imageIndex;
     presentInfo.pResults           = 0;
@@ -533,7 +530,7 @@ void drawFrame
        engine->framebufferResized
     ){
         engine->framebufferResized = false;
-        recreateSwapchain(engine, settings);
+        recreateSwapchain(engine);
     }
     else
     {

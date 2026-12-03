@@ -41,28 +41,28 @@ void createGraphicsPipeline
     VkShaderModule vertShaderModule = createShaderModule(engine, vertShaderCode);
     VkShaderModule fragShaderModule = createShaderModule(engine, fragShaderCode);
 
-    VkPipelineShaderStageCreateInfo vertShaderStageCreateInfo = {0};
-    vertShaderStageCreateInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    vertShaderStageCreateInfo.stage  = VK_SHADER_STAGE_VERTEX_BIT;
-    vertShaderStageCreateInfo.module = vertShaderModule;
-    vertShaderStageCreateInfo.pName  = "main";
+    VkPipelineShaderStageCreateInfo vertShaderSCI = {0};
+    vertShaderSCI.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    vertShaderSCI.stage  = VK_SHADER_STAGE_VERTEX_BIT;
+    vertShaderSCI.module = vertShaderModule;
+    vertShaderSCI.pName  = "main";
 
-    VkPipelineShaderStageCreateInfo fragShaderStageCreateInfo = {0};
-    fragShaderStageCreateInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    fragShaderStageCreateInfo.stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
-    fragShaderStageCreateInfo.module = fragShaderModule;
-    fragShaderStageCreateInfo.pName  = "main";
+    VkPipelineShaderStageCreateInfo fragShaderSCI = {0};
+    fragShaderSCI.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    fragShaderSCI.stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
+    fragShaderSCI.module = fragShaderModule;
+    fragShaderSCI.pName  = "main";
 
     VkPipelineShaderStageCreateInfo shaderStages[] =
     {
-        vertShaderStageCreateInfo,
-        fragShaderStageCreateInfo
+        vertShaderSCI,
+        fragShaderSCI
     };
 
-    VkPipelineDynamicStateCreateInfo dynamicStateCreateInfo = {0};
-    dynamicStateCreateInfo.sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-    dynamicStateCreateInfo.dynamicStateCount = (u32)(pdArrSize(dynamicStates));
-    dynamicStateCreateInfo.pDynamicStates    = dynamicStates;
+    VkPipelineDynamicStateCreateInfo dynamicSCI = {0};
+    dynamicSCI.sType             = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicSCI.dynamicStateCount = (u32)(pdArrSize(dynamicStates));
+    dynamicSCI.pDynamicStates    = dynamicStates;
 
     VkVertexInputBindingDescription   *bindingDesc   = getVertexBindingDescription();
     VkVertexInputAttributeDescription *attributeDesc = getVertexAttributeDescriptions();
@@ -158,14 +158,14 @@ void createGraphicsPipeline
     graphicsCI.stageCount          = 2;
     graphicsCI.pStages             = shaderStages;
 
-    graphicsCI.pVertexInputState   = &vertexInputStateCreateInfo;
-    graphicsCI.pInputAssemblyState = &inputAssemblyStateCreateInfo;
+    graphicsCI.pVertexInputState   = &pipelineVISCI;
+    graphicsCI.pInputAssemblyState = &pipelineIASCI;
     graphicsCI.pViewportState      = &viewportSCI;
     graphicsCI.pRasterizationState = &rasterizerSCI;
     graphicsCI.pMultisampleState   = &multisampleSCI;
     graphicsCI.pDepthStencilState  = &depthStencilSCI;
     graphicsCI.pColorBlendState    = &colorBlendCI;
-    graphicsCI.pDynamicState       = &dynamicStateCreateInfo;
+    graphicsCI.pDynamicState       = &dynamicSCI;
 
     graphicsCI.layout              = engine->vkData->graphicsPipelineLayout;
     graphicsCI.renderPass          = engine->vkData->renderPass;
@@ -349,7 +349,8 @@ void flushCommandBuffer
     VkFenceCreateInfo fenceCI = {0};
     fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
 
-    VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceCI, 0, &queueFence);
+    VkResult result = vkCreateFence(engine->vkData->logicalDevice, &fenceCI, 0,
+                                    &queueFence);
     RV_ASSERT(result == VK_SUCCESS, "failed to create queue fence!");
 
     vkQueueSubmit(queue, 1, &singleTimeSubmitInfo, queueFence);
@@ -412,7 +413,6 @@ void createSyncObjects
 ){
     u64 swapSize = pdArrSize(engine->vkData->swapchainImages);
 
-    // TODO: make these dynamic arrays and set the null handles manually
     pdArrReserve(engine->vkData->iRWSemaphores,  swapSize);
     pdArrReserve(engine->vkData->iRPSemaphores,  swapSize);
     pdArrReserve(engine->vkData->inFlightFences, swapSize);
@@ -510,15 +510,15 @@ void createDescriptorPool
     poolSizes[1].type            = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     poolSizes[1].descriptorCount = (u32)(MAX_FRAMES_IN_FLIGHT);
 
-    VkDescriptorPoolCreateInfo descriptorPoolCreateInfo = {0};
-    descriptorPoolCreateInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    descriptorPoolCreateInfo.poolSizeCount = (u32)(pdArrSize(poolSizes));
-    descriptorPoolCreateInfo.pPoolSizes    = poolSizes;
-    descriptorPoolCreateInfo.maxSets       = (u32)(MAX_FRAMES_IN_FLIGHT);
-    descriptorPoolCreateInfo.flags         = 0;
+    VkDescriptorPoolCreateInfo descriptorPoolCI = {0};
+    descriptorPoolCI.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    descriptorPoolCI.poolSizeCount = (u32)(pdArrSize(poolSizes));
+    descriptorPoolCI.pPoolSizes    = poolSizes;
+    descriptorPoolCI.maxSets       = (u32)(MAX_FRAMES_IN_FLIGHT);
+    descriptorPoolCI.flags         = 0;
 
     VkResult result = vkCreateDescriptorPool(engine->vkData->logicalDevice,
-                                             &descriptorPoolCreateInfo, 0,
+                                             &descriptorPoolCI, 0,
                                              &engine->vkData->descriptorPool);
     RV_ASSERT(result == VK_SUCCESS, "failed to create descriptor pool.");
 }
@@ -562,7 +562,7 @@ void createDescriptorSets
 
         VkWriteDescriptorSet uniformWriteDescriptorSet = {0};
         uniformWriteDescriptorSet.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        uniformWriteDescriptorSet.dstSet           = engine.descriptorSets[i];
+        uniformWriteDescriptorSet.dstSet           = engine->vkData->descriptorSets[i];
         uniformWriteDescriptorSet.dstBinding       = 0;
         uniformWriteDescriptorSet.dstArrayElement  = 0;
         uniformWriteDescriptorSet.descriptorType   = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -573,7 +573,7 @@ void createDescriptorSets
 
         VkWriteDescriptorSet samplerWriteDescriptorSet = {0};
         samplerWriteDescriptorSet.sType            = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        samplerWriteDescriptorSet.dstSet           = engine.descriptorSets[i];
+        samplerWriteDescriptorSet.dstSet           = engine->vkData->descriptorSets[i];
         samplerWriteDescriptorSet.dstBinding       = 1;
         samplerWriteDescriptorSet.dstArrayElement  = 0;
         samplerWriteDescriptorSet.descriptorType   = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;

@@ -6,6 +6,13 @@
 typedef PFN_vkCreateDebugUtilsMessengerEXT  vkCreateMsgr;
 typedef PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyMsgr;
 
+typedef struct SuitabilityCandidate
+{
+    VkPhysicalDevice device;
+    u32              score;
+}
+SuitabilityCandidate;
+
 extern void createSurface
 (
     EngineData *engine
@@ -13,13 +20,14 @@ extern void createSurface
 
 extern SwapchainSupportDetails querySwapchainSupport
 (
-    const VkPhysicalDevice *physicalDevice,
-    const VkSurfaceKHR     *surface
+    const VkPhysicalDevice physicalDevice,
+    const VkSurfaceKHR     surface
 );
 
 extern QueueFamilyIndices findQueueFamilies
 (
-    const EngineData *engine
+    const VkPhysicalDevice device,
+    const VkSurfaceKHR     surface
 );
 
 extern void pickPhysicalDevice

@@ -13,21 +13,21 @@ f_internal void copyBufferToImage
     const u32      *width,
     const u32      *height
 ){
-    VkCommandBuffer commandBuffer = setupCommandBuffer(engine,
-                                                       engine->vkData->graphicsCommandPool);
+    VkCommandBuffer commandBuffer =
+        setupCommandBuffer(engine, engine->vkData->graphicsCommandPool);
 
     VkBufferImageCopy region = {0};
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.layerCount = 1;
     region.imageExtent.width           = *width;
     region.imageExtent.height          = *height;
-    region.imageExtent.depth           = 1
+    region.imageExtent.depth           = 1;
 
     vkCmdCopyBufferToImage(commandBuffer, *buffer, *image,
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
-    flushCommandBuffer(engine, commandBuffer, engine->graphicsCommandPool,
-                       engine->graphicsQueue);
+    flushCommandBuffer(engine, commandBuffer, engine->vkData->graphicsCommandPool,
+                       engine->vkData->graphicsQueue);
 }
 
 void transitionImageLayout
@@ -113,7 +113,7 @@ void transitionImageLayout
 f_internal void generateMipmaps
 (
     EngineData    *engine,
-    const VkImage *image,
+    const VkImage image,
     const u32     *mipLevels,
     const i32     *texWidth,
     const i32     *texHeight
@@ -131,10 +131,10 @@ f_internal void generateMipmaps
     imgMB.subresourceRange.layerCount     = 1;
     imgMB.subresourceRange.levelCount     = 1;
 
-    i32 mipWidth  = texWidth;
-    i32 mipHeight = texHeight;
+    i32 mipWidth  = *texWidth;
+    i32 mipHeight = *texHeight;
 
-    for(u32 i = 1; i < mipLevels; ++i)
+    for(u32 i = 1; i < *mipLevels; ++i)
     {
         imgMB.subresourceRange.baseMipLevel = i - 1;
         imgMB.oldLayout                     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -146,44 +146,34 @@ f_internal void generateMipmaps
                              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, 0, 0, 0, 1, &imgMB);
 
         VkImageBlit imageBlit = {0};
-        imageBlit.srcOffsets[0]                 = {0, 0, 0};
-        imageBlit.srcOffsets[1]                 =
-        {
-            mipWidth,
-            mipHeight,
-            1
-        };
+        // imageBlit.srcOffsets[0]              = {0, 0, 0};
+        imageBlit.srcOffsets[1].x               = mipWidth;
+        imageBlit.srcOffsets[1].y               = mipHeight;
+        imageBlit.srcOffsets[1].z               = 1;
         imageBlit.srcSubresource.aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT;
         imageBlit.srcSubresource.mipLevel       = i - 1;
         imageBlit.srcSubresource.baseArrayLayer = 0;
         imageBlit.srcSubresource.layerCount     = 1;
-        imageBlit.dstOffsets[0]                 = {0, 0, 0};
-        imageBlit.dstOffsets[1]                 =
-        {
-            mipWidth  > 1 ? mipWidth  / 2 : 1,
-            mipHeight > 1 ? mipHeight / 2 : 1,
-            1
-        };
+        // imageBlit.dstOffsets[0]              = {0, 0, 0};
+        imageBlit.dstOffsets[1].x               = mipWidth  > 1 ? mipWidth / 2 : 1;
+        imageBlit.dstOffsets[1].y               = mipHeight > 1 ? mipHeight / 2 : 1;
+        imageBlit.dstOffsets[1].z               = 1;
         imageBlit.dstSubresource.aspectMask     = VK_IMAGE_ASPECT_COLOR_BIT;
         imageBlit.dstSubresource.mipLevel       = i;
         imageBlit.dstSubresource.baseArrayLayer = 0;
         imageBlit.dstSubresource.layerCount     = 1;
 
-        vkCmdBlitImage(commandBuffer,
-                       image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                       image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                       1, &imageBlit,
+        vkCmdBlitImage(commandBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &imageBlit,
                        VK_FILTER_LINEAR);
 
-        imgMB.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-        imgMB.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        imgMB.oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        imgMB.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         imgMB.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
         imgMB.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 
-        vkCmdPipelineBarrier(commandBuffer,
-                             VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                             0, 0, 0, 0, 0,
+        vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, 0, 0, 0,
                              1, &imgMB);
 
         if(mipWidth > 1)
@@ -197,17 +187,15 @@ f_internal void generateMipmaps
         }
     }
 
-    imgMB.subresourceRange.baseMipLevel = mipLevels - 1;
+    imgMB.subresourceRange.baseMipLevel = *mipLevels - 1;
     imgMB.oldLayout                     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     imgMB.newLayout                     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     imgMB.srcAccessMask                 = VK_ACCESS_TRANSFER_WRITE_BIT;
     imgMB.dstAccessMask                 = VK_ACCESS_SHADER_READ_BIT;
 
-    vkCmdPipelineBarrier(commandBuffer,
-                         VK_PIPELINE_STAGE_TRANSFER_BIT,
-                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                         0, 0, 0, 0, 0,
-                         1, &imageMemoryBarrier);
+    vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, 0, 0, 0,
+                         1, &imgMB);
 
     flushCommandBuffer(engine, commandBuffer, engine->vkData->graphicsCommandPool,
                        engine->vkData->graphicsQueue);

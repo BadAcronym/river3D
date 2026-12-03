@@ -51,16 +51,16 @@ notfound:
 
 QueueFamilyIndices findQueueFamilies
 (
-    const VkPhysicalDevice *device,
-    const VkSurfaceKHR     *surface
+    const VkPhysicalDevice device,
+    const VkSurfaceKHR     surface
 ){
     QueueFamilyIndices indices = {0};
     u32 queueFamilyCount = 0;
 
-    vkGetPhysicalDeviceQueueFamilyProperties(*device, &queueFamilyCount, 0);
+    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, 0);
 
     VkQueueFamilyProperties physicalQueueFamilies[queueFamilyCount];
-    vkGetPhysicalDeviceQueueFamilyProperties(*device, &queueFamilyCount,
+    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount,
                                              physicalQueueFamilies);
 
     VkBool32 presentSupport = false;
@@ -78,7 +78,7 @@ QueueFamilyIndices findQueueFamilies
             indices.transferIndex = i;
         }
 
-        vkGetPhysicalDeviceSurfaceSupportKHR(*device, i, *surface, &presentSupport);
+        vkGetPhysicalDeviceSurfaceSupportKHR(device, i, surface, &presentSupport);
         if(presentSupport)
         {
             indices.presentIndex = i;
@@ -103,23 +103,24 @@ QueueFamilyIndices findQueueFamilies
 f_internal u32 rateDeviceSuitability
 (
     const EngineData       *engine,
-    const VkPhysicalDevice *device
+    const VkPhysicalDevice device
 ){
     u32 score = 0;
-    QueueFamilyIndices indices = findQueueFamilies(engine);
+    QueueFamilyIndices indices = findQueueFamilies(engine->vkData->physicalDevice,
+                                                   engine->vkData->surface);
 
-    if( indices.graphicsIndex == U32MAX ||
-        indices.transferIndex == U32MAX ||
-        indices.presentIndex  == U32MAX
+    if(indices.graphicsIndex == U32MAX ||
+       indices.transferIndex == U32MAX ||
+       indices.presentIndex  == U32MAX
     ){
         return 0;
     }
 
     VkPhysicalDeviceProperties toRateDeviceProperties = {0};
-    vkGetPhysicalDeviceProperties(*device, &toRateDeviceProperties);
+    vkGetPhysicalDeviceProperties(device, &toRateDeviceProperties);
 
     VkPhysicalDeviceFeatures toRateDeviceFeatures = {0};
-    vkGetPhysicalDeviceFeatures(*device, &toRateDeviceFeatures);
+    vkGetPhysicalDeviceFeatures(device, &toRateDeviceFeatures);
 
     if(!toRateDeviceFeatures.samplerAnisotropy ||
        !toRateDeviceFeatures.geometryShader)
@@ -127,7 +128,7 @@ f_internal u32 rateDeviceSuitability
         return 0;
     }
 
-    bool extensionsSupported = checkDeviceExtensionSupport(*device);
+    bool extensionsSupported = checkDeviceExtensionSupport(device);
     if(!extensionsSupported)
     {
         return 0;
@@ -135,7 +136,7 @@ f_internal u32 rateDeviceSuitability
     else
     {
         SwapchainSupportDetails swapSupport =
-            querySwapchainSupport(device, &engine->vkData->surface);
+            querySwapchainSupport(device, engine->vkData->surface);
         if(!pdArrSize(swapSupport.formats) || !pdArrSize(swapSupport.presentModes)
         ){
             return 0;
@@ -147,8 +148,8 @@ f_internal u32 rateDeviceSuitability
         score += 1000;
     }
     score += toRateDeviceProperties.limits.maxImageDimension1D;
-    score += toRateDeviceProperties.limits.maxImageDimension2D/10;
-    score += toRateDeviceProperties.limits.maxImageDimension3D/100;
+    score += toRateDeviceProperties.limits.maxImageDimension2D / 10;
+    score += toRateDeviceProperties.limits.maxImageDimension3D / 100;
 
     if(indices.presentIndex == indices.graphicsIndex)
     {
@@ -165,31 +166,31 @@ f_internal u32 rateDeviceSuitability
 
 SwapchainSupportDetails querySwapchainSupport
 (
-    const VkPhysicalDevice *physicalDevice,
-    const VkSurfaceKHR     *surface
+    const VkPhysicalDevice physicalDevice,
+    const VkSurfaceKHR     surface
 ){
     u32 formatCount      = 0;
     u32 presentModeCount = 0;
 
     SwapchainSupportDetails details = {0};
 
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(*physicalDevice, *surface,
+    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface,
                                               &details.capabilities);
-    vkGetPhysicalDeviceSurfaceFormatsKHR(*physicalDevice, *surface, &formatCount, 0);
-    vkGetPhysicalDeviceSurfacePresentModesKHR(*physicalDevice, *surface,
+    vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount, 0);
+    vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface,
                                               &presentModeCount, 0);
 
     if(0 != formatCount)
     {
         pdArrReserve(details.formats, formatCount);
-        vkGetPhysicalDeviceSurfaceFormatsKHR(*physicalDevice, *surface,
-                                             &formatCount, details.formats);
+        vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &formatCount,
+                                             details.formats);
     }
 
     if(presentModeCount)
     {
         pdArrReserve(details.presentModes, presentModeCount);
-        vkGetPhysicalDeviceSurfacePresentModesKHR(*physicalDevice, *surface,
+        vkGetPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface,
                                                   &presentModeCount,
                                                   details.presentModes);
     }
@@ -209,26 +210,39 @@ void pickPhysicalDevice
         RV_ERROR("failed to find any GPU with vulkan support!");
     }
 
-    VkPhysicalDevice devices = 0;
+    VkPhysicalDevice *devices = 0;
     pdArrReserve(devices, deviceCount);
-    std::multimap<u32, VkPhysicalDevice> suitabilityCandidates;
+
+    SuitabilityCandidate *suitabilityCandidates = 0;
 
     vkEnumeratePhysicalDevices(engine->vkData->instance, &deviceCount, devices);
 
-    for(const auto& device : devices)
+    for(u64 i = 0; i < pdArrSize(devices); ++i)
     {
-        u32 score = rateDeviceSuitability(engine, device);
-        suitabilityCandidates.insert(std::make_pair(score, device));
+        SuitabilityCandidate pair;
+        pair.device = devices[i];
+        pair.score  = rateDeviceSuitability(engine, devices[i]);
+
+        pdArrPush(suitabilityCandidates, pair);
     }
 
-    if(suitabilityCandidates.rbegin()->first > 0)
+    u32 maxScore = 0;
+    for(u64 i = 0; i < pdArrSize(suitabilityCandidates); ++i)
     {
-        engine.physicalDevice = suitabilityCandidates.rbegin()->second;
+        if(suitabilityCandidates[i].score > maxScore)
+        {
+            engine->vkData->physicalDevice = suitabilityCandidates[i].device;
+            maxScore = suitabilityCandidates[i].score;
+        }
     }
-    else
+
+    if(!maxScore)
     {
-        RV_WARN("failed to find a suitable GPU!");
+        RV_ERROR("failed to find a suitable GPU!");
     }
+
+    pdArrFree(suitabilityCandidates);
+    pdArrFree(devices);
 }
 
 void createLogicalDevice
@@ -242,7 +256,9 @@ void createLogicalDevice
     engine->vkData->logicalQueueFamilies.presentIndex  = indices.presentIndex;
     engine->vkData->msaaSamples                        = getMaxMSAASamples(engine);
 
-    VkDeviceQueueCreateInfo queueCreateInfos = 0;
+    VkDeviceQueueCreateInfo *queueCreateInfos = 0;
+
+    // LOOKUP: do I need this to be a set?
     std::set<u32> uniqueQueueFamilies =
     {
         engine->vkData->logicalQueueFamilies.graphicsIndex,
@@ -250,7 +266,7 @@ void createLogicalDevice
         engine->vkData->logicalQueueFamilies.presentIndex
     };
 
-    f23 queuePriority = 1.0f;
+    f32 queuePriority = 1.0f;
     for(u32 queueFamily : uniqueQueueFamilies)
     {
         VkDeviceQueueCreateInfo queueCreateInfo = {0};
@@ -273,15 +289,15 @@ void createLogicalDevice
     createInfo.ppEnabledExtensionNames = deviceExtensions;
 
     #ifdef DEBUG
-        createInfo.enabledLayerCount   = alidationLayers.size();
-        createInfo.ppEnabledLayerNames = validationLayers.data();
+        createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;
+        createInfo.ppEnabledLayerNames = validationLayers;
     #else
         createInfo.enabledLayerCount = 0;
     #endif
 
     VkResult result = vkCreateDevice(engine->vkData->physicalDevice, &createInfo, 0,
                                      &engine->vkData->logicalDevice);
-    RIV_ASSERT_VK_SUCCESS(result, "failed to create logical device.");
+    RV_ASSERT(result == VK_SUCCESS, "failed to create logical device.");
 
     vkGetDeviceQueue(engine->vkData->logicalDevice,
                      engine->vkData->logicalQueueFamilies.graphicsIndex, 0,
@@ -293,25 +309,27 @@ void createLogicalDevice
                      engine->vkData->logicalQueueFamilies.presentIndex, 0,
                      &engine->vkData->presentQueue);
 
-    vkGetPhysicalDeviceProperties(engine.physicalDevice, &engine.deviceProperties);
-    vkGetPhysicalDeviceFeatures(engine.physicalDevice, &deviceFeatures);
-    vkGetPhysicalDeviceMemoryProperties(engine.physicalDevice,
-                                        &engine.deviceMemoryProperties);
+    vkGetPhysicalDeviceProperties(engine->vkData->physicalDevice,
+                                  &engine->vkData->deviceProperties);
+    vkGetPhysicalDeviceFeatures(engine->vkData->physicalDevice, &deviceFeatures);
+    vkGetPhysicalDeviceMemoryProperties(engine->vkData->physicalDevice,
+                                        &engine->vkData->deviceMemoryProperties);
 }
 
 VkSampleCountFlagBits getMaxMSAASamples
 (
-    const EngineData &engine
+    const EngineData *engine
 ){
-    VkSampleCountFlags counts = engine.deviceProperties.limits.framebufferColorSampleCounts &
-                                engine.deviceProperties.limits.framebufferDepthSampleCounts;
+    VkSampleCountFlags counts =
+        engine->vkData->deviceProperties.limits.framebufferColorSampleCounts &
+        engine->vkData->deviceProperties.limits.framebufferDepthSampleCounts;
 
-    if(counts & VK_SAMPLE_COUNT_64_BIT){ return VK_SAMPLE_COUNT_64_BIT; }
-    if(counts & VK_SAMPLE_COUNT_32_BIT){ return VK_SAMPLE_COUNT_32_BIT; }
-    if(counts & VK_SAMPLE_COUNT_16_BIT){ return VK_SAMPLE_COUNT_16_BIT; }
-    if(counts & VK_SAMPLE_COUNT_8_BIT) { return VK_SAMPLE_COUNT_8_BIT; }
-    if(counts & VK_SAMPLE_COUNT_4_BIT) { return VK_SAMPLE_COUNT_4_BIT; }
-    if(counts & VK_SAMPLE_COUNT_2_BIT) { return VK_SAMPLE_COUNT_2_BIT; }
+    if(counts & VK_SAMPLE_COUNT_64_BIT) { return VK_SAMPLE_COUNT_64_BIT; }
+    if(counts & VK_SAMPLE_COUNT_32_BIT) { return VK_SAMPLE_COUNT_32_BIT; }
+    if(counts & VK_SAMPLE_COUNT_16_BIT) { return VK_SAMPLE_COUNT_16_BIT; }
+    if(counts & VK_SAMPLE_COUNT_8_BIT)  { return VK_SAMPLE_COUNT_8_BIT;  }
+    if(counts & VK_SAMPLE_COUNT_4_BIT)  { return VK_SAMPLE_COUNT_4_BIT;  }
+    if(counts & VK_SAMPLE_COUNT_2_BIT)  { return VK_SAMPLE_COUNT_2_BIT;  }
 
     return VK_SAMPLE_COUNT_1_BIT;
 }
