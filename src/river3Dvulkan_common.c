@@ -2,7 +2,7 @@
 #include "river3D_vulkan.h"
 #include "rv_print_macros.h"
 
-#include "vulkan/vulkan_core.h"
+#include <vulkan/vulkan_core.h>
 
 #ifdef DEBUG
 
@@ -447,11 +447,12 @@ void drawFrame
     EngineData *engine
 ){
     vkWaitForFences(engine->vkData->logicalDevice, 1,
-                    &engine->vkData->inFlightFences[currentFrame], VK_TRUE, UINT64_MAX);
+                    &engine->vkData->inFlightFences[engine->vkData->currentFrame],
+                    VK_TRUE, U64MAX);
 
     u32 imageIndex = 0;
     VkResult result = vkAcquireNextImageKHR(engine->vkData->logicalDevice,
-                                            engine->vkData->swapchain, UINT64_MAX,
+                                            engine->vkData->swapchain, U64MAX,
                                             engine->vkData->acquireSemaphore,
                                             VK_NULL_HANDLE, &imageIndex);
 
@@ -466,12 +467,12 @@ void drawFrame
     }
 
     vkResetFences(engine->vkData->logicalDevice, 1,
-                  &engine->vkData->inFlightFences[currentFrame]);
+                  &engine->vkData->inFlightFences[engine->vkData->currentFrame]);
 
-    updateUniformBuffer(engine, currentFrame);
+    updateUniformBuffer(engine, engine->vkData->currentFrame);
 
-    vkResetCommandBuffer(engine->vkData->commandBuffers[currentFrame], 0);
-    recordCommandBuffer(engine, engine->vkData->commandBuffers[currentFrame],
+    vkResetCommandBuffer(engine->vkData->commandBuffers[engine->vkData->currentFrame], 0);
+    recordCommandBuffer(engine, engine->vkData->commandBuffers[engine->vkData->currentFrame],
                         imageIndex);
 
     VkSemaphore waitSemaphores[1] =
@@ -500,10 +501,10 @@ void drawFrame
     drawSubmitInfo.commandBufferCount   = 1;
     drawSubmitInfo.pCommandBuffers      = &engine->vkData->commandBuffers[currentFrame];
 
-    result = vkQueueSubmit(engine->vkData->graphicsQueue, 1, &drawSubmitInfo,
-                           engine->vkData->inFlightFences[currentFrame]);
+    res = vkQueueSubmit(engine->vkData->graphicsQueue, 1, &drawSubmitInfo,
+                        engine->vkData->inFlightFences[engine->vkData->currentFrame]);
 
-    RV_ASSERT(result == VK_SUCCESS, "failed to submit draw command buffer!");
+    RV_ASSERT(res == VK_SUCCESS, "failed to submit draw command buffer!");
 
     VkSwapchainKHR swapchains[1] =
     {
@@ -523,10 +524,9 @@ void drawFrame
     engine->vkData->iRWSemaphores[imageIndex] = engine->vkData->acquireSemaphore;
     engine->vkData->acquireSemaphore = tmp;
 
-    result = vkQueuePresentKHR(engine->vkData->presentQueue, &presentInfo);
+    res = vkQueuePresentKHR(engine->vkData->presentQueue, &presentInfo);
 
-    if(result == VK_ERROR_OUT_OF_DATE_KHR ||
-       result == VK_SUBOPTIMAL_KHR        ||
+    if(res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR ||
        engine->framebufferResized
     ){
         engine->framebufferResized = false;
@@ -534,8 +534,9 @@ void drawFrame
     }
     else
     {
-        RV_ASSERT(result == VK_SUCCESS, "failed to present swapchain image!");
+        RV_ASSERT(res == VK_SUCCESS, "failed to present swapchain image!");
     }
 
-    currentFrame = (++currentFrame) % MAX_FRAMES_IN_FLIGHT;
+    engine->vkData->currentFrame = (++engine->vkData->currentFrame) %
+                                   MAX_FRAMES_IN_FLIGHT;
 }

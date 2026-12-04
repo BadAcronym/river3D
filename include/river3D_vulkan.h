@@ -94,8 +94,8 @@ extern VkFormat findSupportedFormat
 
 extern void updateUniformBuffer
 (
-    const EngineData *engine,
-    u32              currentImage //redundant?
+    EngineData *engine,
+    u32        currentImage //redundant?
 );
 
 extern VkVertexInputBindingDescription getVertexBindingDescription
@@ -125,7 +125,7 @@ extern void createImage
 extern VkImageView createImageView
 (
     const EngineData         *engine,
-    const VkImage            *image,
+    const VkImage            image,
     const u32                mipLevels,
     const VkFormat           format,
     const VkImageAspectFlags aspectFlags
@@ -144,7 +144,7 @@ extern void createTextureSampler
 extern void transitionImageLayout
 (
     EngineData          *engine,
-    const VkImage       *image,
+    const VkImage       image,
     const u32           mipLevels,
     const VkFormat      format,
     const VkImageLayout oldLayout,
@@ -174,15 +174,15 @@ extern void createCommandBuffers
 extern VkCommandBuffer setupCommandBuffer
 (
     const EngineData *engine,
-    VkCommandPool    *commandPool
+    VkCommandPool    commandPool
 );
 
 extern void flushCommandBuffer
 (
     const EngineData      *engine,
-    const VkCommandBuffer *commandBuffer,
-    const VkCommandPool   *commandPool,
-    const VkQueue         *queue
+    const VkCommandBuffer commandBuffer,
+    const VkCommandPool   commandPool,
+    const VkQueue         queue
 );
 
 extern void createDescriptorSetLayout
@@ -213,8 +213,8 @@ extern void cleanupSyncObjects
 extern void recordCommandBuffer
 (
     const EngineData      *engine,
-    const VkCommandBuffer *commandBuffer,
-    const u32             *imageIndex
+    const VkCommandBuffer commandBuffer,
+    const u32             imageIndex
 );
 
 extern void createSwapchain

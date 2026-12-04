@@ -114,6 +114,8 @@ typedef struct VulkanData
     VkDebugUtilsMessengerEXT         debugMessenger;
     #endif
 
+    // TODO: move currentFrame to engine?
+    u08                              currentFrame;
     VkPresentModeKHR                 presentMode;
     VkInstance                       instance;
     VkSurfaceKHR                     surface;
@@ -265,7 +267,7 @@ extern void rvSetupDebugMessenger
     EngineData *engine
 );
 
-void rvCreateInstance
+extern void rvCreateInstance
 (
     EngineData *engine
 );

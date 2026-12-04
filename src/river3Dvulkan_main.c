@@ -211,6 +211,7 @@ void rvCreateInstance
     }
 }
 
+#ifdef DEBUG
 void rvSetupDebugMessenger
 (
     EngineData *engine
@@ -223,6 +224,7 @@ void rvSetupDebugMessenger
                                                    &engine->vkData->debugMessenger);
     RV_ASSERT(result == VK_SUCCESS, "failed to set up debug messenger.");
 }
+#endif
 
 void rvDestroyDebugUtilsMessengerEXT
 (
@@ -289,7 +291,8 @@ void rvCreateCommandPool
 (
     EngineData *engine
 ){
-    QueueFamilyIndices queueFamilyIndices = findQueueFamilies(engine);
+    QueueFamilyIndices queueFamilyIndices =
+        findQueueFamilies(engine->vkData->physicalDevice, engine->vkData->surface);
 
     VkCommandPoolCreateInfo poolInfo = {0};
     poolInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -318,11 +321,13 @@ void rvCreateCommandBuffer
 ){
     VkCommandBufferAllocateInfo allocInfo = {0};
     allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    allocInfo.commandPool        = pipeline::commandPool;
+    // TESTING: unsure
+    // allocInfo.commandPool        = pipeline::commandPool;
+    allocInfo.commandPool        = engine->vkData->graphicsCommandPool;
     allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     allocInfo.commandBufferCount = 1;
 
-    // TESTING: unsure
+    // TESTING: unsure what the pipeline command buffer is here
     if(vkAllocateCommandBuffers(engine->vkData->logicalDevice, &allocInfo,
                                 &pipeline::commandBuffer) != VK_SUCCESS)
     {
@@ -330,7 +335,7 @@ void rvCreateCommandBuffer
     }
     else
     {
-        RV_DEBUG("Successfully allocated command buffer.", 0, 1);
+        RV_DEBUG("Successfully allocated command buffer.");
     }
 }
 

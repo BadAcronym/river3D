@@ -1,9 +1,10 @@
-#include "vulkan/vulkan_core.h"
-
 #include "river3D_main.h"
+#include "river3D_vulkan.h"
 #include "rv_print_macros.h"
 
 #include "pd_dyn_arr.h"
+
+#include <vulkan/vulkan_core.h>
 
 #include <inttypes.h>
 
@@ -64,13 +65,13 @@ void createGraphicsPipeline
     dynamicSCI.dynamicStateCount = (u32)(pdArrSize(dynamicStates));
     dynamicSCI.pDynamicStates    = dynamicStates;
 
-    VkVertexInputBindingDescription   *bindingDesc   = getVertexBindingDescription();
+    VkVertexInputBindingDescription   bindingDesc   = getVertexBindingDescription();
     VkVertexInputAttributeDescription *attributeDesc = getVertexAttributeDescriptions();
 
     VkPipelineVertexInputStateCreateInfo pipelineVISCI = {0};
     pipelineVISCI.sType                           = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-    pipelineVISCI.vertexBindingDescriptionCount   = (u32)(pdArrSize(bindingDesc));
-    pipelineVISCI.pVertexBindingDescriptions      = bindingDesc;
+    pipelineVISCI.vertexBindingDescriptionCount   = (u32)(pdArrSize(&bindingDesc));
+    pipelineVISCI.pVertexBindingDescriptions      = &bindingDesc;
     pipelineVISCI.vertexAttributeDescriptionCount = (u32)(pdArrSize(attributeDesc));
     pipelineVISCI.pVertexAttributeDescriptions    = attributeDesc;
 
@@ -217,13 +218,13 @@ void createFramebuffers
 void recordCommandBuffer
 (
     const EngineData      *engine,
-    const VkCommandBuffer *commandBuffer,
-    const u32             *imageIndex
+    const VkCommandBuffer commandBuffer,
+    const u32             imageIndex
 ){
     VkCommandBufferBeginInfo beginInfo = {0};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-    VkResult result = vkBeginCommandBuffer(*commandBuffer, &beginInfo);
+    VkResult result = vkBeginCommandBuffer(commandBuffer, &beginInfo);
     RV_ASSERT(result == VK_SUCCESS, "failed to begin recording command buffer!");
 
     VkClearValue clearValues[2] = {0};
@@ -233,14 +234,14 @@ void recordCommandBuffer
     VkRenderPassBeginInfo renderPI = {0};
     renderPI.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     renderPI.renderPass        = engine->vkData->renderPass;
-    renderPI.framebuffer       = engine->vkData->swapchainFramebuffers[*imageIndex];
+    renderPI.framebuffer       = engine->vkData->swapchainFramebuffers[imageIndex];
     renderPI.renderArea.extent = engine->vkData->swapchainExtent;
     renderPI.clearValueCount   = sizeof clearValues;
     renderPI.pClearValues      = clearValues;
 
-    vkCmdBeginRenderPass(*commandBuffer, &renderPI, VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdBeginRenderPass(commandBuffer, &renderPI, VK_SUBPASS_CONTENTS_INLINE);
 
-    vkCmdBindPipeline(*commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+    vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                       engine->vkData->graphicsPipeline);
 
     VkBuffer vertexBuffers[] =
@@ -248,9 +249,9 @@ void recordCommandBuffer
         engine->vkData->vertexBuffer
     };
     VkDeviceSize offsets[] = {0};
-    vkCmdBindVertexBuffers(*commandBuffer, 0, 1, vertexBuffers, offsets);
+    vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
 
-    vkCmdBindIndexBuffer(*commandBuffer, engine->vkData->vertexBuffer,
+    vkCmdBindIndexBuffer(commandBuffer, engine->vkData->vertexBuffer,
                          engine->vkData->vertSize, VK_INDEX_TYPE_UINT32);
 
     VkViewport viewport = {0};
@@ -261,23 +262,23 @@ void recordCommandBuffer
     viewport.minDepth = 0.0f;
     viewport.maxDepth = 1.0f;
 
-    vkCmdSetViewport(*commandBuffer, 0, 1, &viewport);
+    vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
 
     VkRect2D scissor = {0};
     scissor.extent = engine->vkData->swapchainExtent;
 
-    vkCmdSetScissor(*commandBuffer, 0, 1, &scissor);
+    vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
 
     vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                             engine->vkData->graphicsPipelineLayout, 0, 1,
-                            &engine->vkData->descriptorSets[currentFrame], 0, 0);
+                            &engine->vkData->descriptorSets[engine->vkData->currentFrame], 0, 0);
 
-    vkCmdDrawIndexed(*commandBuffer, pdArrSize(engine->vkData->vertexIndices),
+    vkCmdDrawIndexed(commandBuffer, pdArrSize(engine->vkData->vertexIndices),
                      1, 0, 0, 0);
 
-    vkCmdEndRenderPass(*commandBuffer);
+    vkCmdEndRenderPass(commandBuffer);
 
-    result = vkEndCommandBuffer(*commandBuffer);
+    result = vkEndCommandBuffer(commandBuffer);
     RV_ASSERT(result == VK_SUCCESS, "failed to end recording command buffer!");
 }
 
@@ -308,17 +309,17 @@ void createCommandPools
 VkCommandBuffer setupCommandBuffer
 (
     const EngineData *engine,
-    VkCommandPool    *commandPool
+    VkCommandPool    commandPool
 ){
-    VkCommandBufferAllocateInfo commandbufAllocInfo = {0};
-    commandbufAllocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    commandbufAllocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    commandbufAllocInfo.commandPool        = *commandPool;
-    commandbufAllocInfo.commandBufferCount = 1;
+    VkCommandBufferAllocateInfo commandbufAI = {0};
+    commandbufAI.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    commandbufAI.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    commandbufAI.commandPool        = commandPool;
+    commandbufAI.commandBufferCount = 1;
 
     VkCommandBuffer commandBuffer = {0};
     VkResult result = vkAllocateCommandBuffers(engine->vkData->logicalDevice,
-                                               &commandbufAllocInfo, &commandBuffer);
+                                               &commandbufAI, &commandBuffer);
     RV_ASSERT(result == VK_SUCCESS, "failed to allocate single time command buffer!");
 
     VkCommandBufferBeginInfo commandbufBeginInfo = {0};
@@ -355,7 +356,7 @@ void flushCommandBuffer
 
     vkQueueSubmit(queue, 1, &singleTimeSubmitInfo, queueFence);
 
-    vkWaitForFences(engine->vkData->logicalDevice, 1, &queueFence, VK_TRUE, UINT64_MAX);
+    vkWaitForFences(engine->vkData->logicalDevice, 1, &queueFence, VK_TRUE, U64MAX);
 
     vkFreeCommandBuffers(engine->vkData->logicalDevice, commandPool, 1, &commandBuffer);
     vkDestroyFence(engine->vkData->logicalDevice, queueFence, 0);

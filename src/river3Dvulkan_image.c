@@ -1,4 +1,5 @@
 #include "river3D_main.h"
+#incldue "river3D_vulkan.h"
 #include "rv_print_macros.h"
 
 #include "imgsurf_main.h"
@@ -8,8 +9,8 @@
 f_internal void copyBufferToImage
 (
     EngineData     *engine,
-    const VkBuffer *buffer,
-    const VkImage  *image,
+    const VkBuffer buffer,
+    const VkImage  image,
     const u32      *width,
     const u32      *height
 ){
@@ -23,7 +24,7 @@ f_internal void copyBufferToImage
     region.imageExtent.height          = *height;
     region.imageExtent.depth           = 1;
 
-    vkCmdCopyBufferToImage(commandBuffer, *buffer, *image,
+    vkCmdCopyBufferToImage(commandBuffer, buffer, image,
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
     flushCommandBuffer(engine, commandBuffer, engine->vkData->graphicsCommandPool,
@@ -203,7 +204,7 @@ f_internal void generateMipmaps
 
 void createTextureImage
 (
-    EngineData *engine,
+    EngineData *engine
 ){
     u32 texWidth;
     u32 texHeight;
@@ -216,7 +217,8 @@ void createTextureImage
         RV_ERROR("failed to load texture image '"PRI_SV"'.", PRI_SV(path));
     }
 
-    engine.mipLevels = (u32)(floor(log2(max(texWidth, texHeight)))) + 1;
+    // casting to a u32 should do the same thing as floor()
+    engine->vkData->mipLevels = ((u32)log2(max(texWidth, texHeight))) + 1;
 
     VkDeviceSize imageSize = texWidth * texHeight * 4;
 
@@ -245,8 +247,7 @@ void createTextureImage
                 VK_IMAGE_TILING_OPTIMAL,
                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                 VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-                VK_IMAGE_USAGE_SAMPLED_BIT,
-                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                VK_IMAGE_USAGE_SAMPLED_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                 engine.textureImage, engine.textureImageMemory);
 
     transitionImageLayout(engine, engine.textureImage, engine.mipLevels,
@@ -322,7 +323,7 @@ void createImage
 VkImageView createImageView
 (
     const EngineData         *engine,
-    const VkImage            *image,
+    const VkImage            image,
     const u32                mipLevels,
     const VkFormat           format,
     const VkImageAspectFlags aspectFlags

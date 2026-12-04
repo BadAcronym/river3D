@@ -4,7 +4,7 @@
 
 #include "pd_dyn_arr.h"
 
-#include "vulkan/vulkan_core.h"
+#include <vulkan/vulkan_core.h>
 
 #define DEVICE_EXTENSION_COUNT 1
 

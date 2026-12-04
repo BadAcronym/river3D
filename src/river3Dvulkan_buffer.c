@@ -140,7 +140,7 @@ void createBuffer
 
     u32 *queueFamilyIndices = 0;
 
-    for(i64 i = 0; i < pdArrSize(uniqueQueueFamilies); ++i)
+    for(size i = 0; i < pdArrSize(uniqueQueueFamilies); ++i)
     {
         pdArrPush(queueFamilyIndices, uniqueQueueFamilies[i]);
     }
@@ -173,23 +173,22 @@ void createBuffer
 f_internal void copyBuffer
 (
     EngineData         *engine,
-    const VkBuffer     *srcBuffer,
-    const VkBuffer     *dstBuffer,
-    const VkDeviceSize *bufferSize
+    const VkBuffer     srcBuffer,
+    const VkBuffer     dstBuffer,
+    const VkDeviceSize bufferSize
 ){
     VkCommandBuffer commandBuffer =
-        setupCommandBuffer(engine, &engine->vkData->transferCommandPool);
+        setupCommandBuffer(engine, engine->vkData->transferCommandPool);
 
     VkBufferCopy transferCopyRegion = {0};
-    transferCopyRegion.size      = *bufferSize;
+    transferCopyRegion.size      = bufferSize;
     transferCopyRegion.srcOffset = 0;
     transferCopyRegion.dstOffset = 0;
 
-    vkCmdCopyBuffer(commandBuffer, *srcBuffer, *dstBuffer, 1, &transferCopyRegion);
+    vkCmdCopyBuffer(commandBuffer, srcBuffer, dstBuffer, 1, &transferCopyRegion);
 
-    flushCommandBuffer(engine, &commandBuffer,
-                       &engine->vkData->transferCommandPool,
-                       &engine->vkData->transferQueue);
+    flushCommandBuffer(engine, commandBuffer, engine->vkData->transferCommandPool,
+                       engine->vkData->transferQueue);
 }
 
 void createVertexBuffer
@@ -238,7 +237,7 @@ void createVertexBuffer
                  engine->vkData->vertexBuffer,
                  &engine->vkData->vertexBufferMemory, queueFamilies);
 
-    copyBuffer(engine, &stagingBuffer, &engine->vkData->vertexBuffer, &bufferSize);
+    copyBuffer(engine, stagingBuffer, engine->vkData->vertexBuffer, bufferSize);
 
     vkDestroyBuffer(engine->vkData->logicalDevice, stagingBuffer, 0);
     vkFreeMemory(engine->vkData->logicalDevice, stagingBufferMemory, 0);
@@ -355,7 +354,7 @@ void createDepthResources
                 engine->vkData->depthImageMemory);
 
     engine->vkData->depthImageView = createImageView(engine,
-                                                     &engine->vkData->depthImage,
+                                                     engine->vkData->depthImage,
                                                      1,
                                                      depthFormat,
                                                      VK_IMAGE_ASPECT_DEPTH_BIT);
