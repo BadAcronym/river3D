@@ -1,4 +1,5 @@
 #include "river3D_main.h"
+#include "river3D_vulkan.h"
 #include "rv_print_macros.h"
 
 #include "pd_dyn_arr.h"
@@ -91,7 +92,8 @@ void createSwapchain
         }
     }
 
-    VkExtent2D extent = chooseSwapExtent(swapchainSupport.capabilities, engine->window);
+    VkExtent2D extent = chooseSwapExtent(&swapchainSupport.capabilities,
+                                         engine->window);
 
     engine->vkData->swapchainImageCount =
         swapchainSupport.capabilities.minImageCount + 1;

@@ -97,14 +97,13 @@ VkVertexInputAttributeDescription* getVertexAttributeDescriptions
 u32 findSuitableMemoryType
 (
     const EngineData            *engine,
-    const u32                   *typeFilter,
-    const VkMemoryPropertyFlags *flags
+    const u32                   typeFilter,
+    const VkMemoryPropertyFlags flags
 ){
     for(u32 i = 0; i < engine->vkData->deviceMemoryProperties.memoryTypeCount; ++i)
     {
-        if(*typeFilter & (1 << i) &&
-          ((engine->vkData->deviceMemoryProperties.memoryTypes[i].propertyFlags &
-            *flags) == *flags)
+        if(typeFilter & (1 << i) &&
+          ((engine->vkData->deviceMemoryProperties.memoryTypes[i].propertyFlags & flags) == flags)
         ){
             return i;
         }
@@ -121,7 +120,7 @@ void createBuffer
     const VkBufferUsageFlags    usageFlags,
     const VkMemoryPropertyFlags memPropFlags,
     VkBuffer                    buffer,
-    VkDeviceMemory              *bufferMemory,
+    VkDeviceMemory              bufferMemory,
     const u32                   *uniqueQueueFamilies
 ){
     VkBufferCreateInfo bufferInfo = {0};
@@ -160,14 +159,14 @@ void createBuffer
     allocInfo.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocInfo.allocationSize  = memRequirements.size;
     allocInfo.memoryTypeIndex = findSuitableMemoryType(engine,
-                                                       &memRequirements.memoryTypeBits,
-                                                       &memPropFlags);
+                                                       memRequirements.memoryTypeBits,
+                                                       memPropFlags);
 
     result = vkAllocateMemory(engine->vkData->logicalDevice, &allocInfo, 0,
-                              bufferMemory);
+                              &bufferMemory);
     RV_ASSERT(result == VK_SUCCESS, "failed to allocate buffer!");
 
-    vkBindBufferMemory(engine->vkData->logicalDevice, buffer, *bufferMemory, 0);
+    vkBindBufferMemory(engine->vkData->logicalDevice, buffer, bufferMemory, 0);
 }
 
 f_internal void copyBuffer
@@ -212,10 +211,9 @@ void createVertexBuffer
     };
 
     createBuffer(engine, bufferSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                 stagingBuffer,
-                 &stagingBufferMemory,
-                 queueFamilies);
+                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                 VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                 stagingBuffer, stagingBufferMemory, queueFamilies);
 
     void* data = 0;
 
@@ -235,7 +233,7 @@ void createVertexBuffer
                  VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
                  VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                  engine->vkData->vertexBuffer,
-                 &engine->vkData->vertexBufferMemory, queueFamilies);
+                 engine->vkData->vertexBufferMemory, queueFamilies);
 
     copyBuffer(engine, stagingBuffer, engine->vkData->vertexBuffer, bufferSize);
 
@@ -266,13 +264,11 @@ void createUniformBuffers
                      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                      VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                      engine->vkData->uniformBuffers[i],
-                     &engine->vkData->uniformBuffersMemory[i],
-                     uniqueFamilyIndices);
+                     engine->vkData->uniformBuffersMemory[i], uniqueFamilyIndices);
 
         vkMapMemory(engine->vkData->logicalDevice,
                     engine->vkData->uniformBuffersMemory[i], 0,
-                    uniformBufferSize, 0,
-                    &engine->vkData->uniformBuffersMapped[i]);
+                    uniformBufferSize, 0, &engine->vkData->uniformBuffersMapped[i]);
     };
 }
 
@@ -281,23 +277,24 @@ void updateUniformBuffer
     EngineData *engine,
     u32        currentImage //redundant?
 ){
-    v_persistent u64 startTime = rvQueryMonotonic();
+    // FIXME: provide last & new frame time
+    // v_persistent u64 startTime = rvQueryMonotonic();
+    //
+    // u64 currentTime = rvQueryMonotonic();
+    // f32 time = (f32)(currentTime - startTime);
 
-    u64 currentTime = rvQueryMonotonic();
-    f32 time = (f32)(currentTime - startTime);
-
-    // FIXME: these whole shenanigans. ugh
+    // FIXME: implement these from scratch
     UniformBufferObject uniformBuffer = {0};
-    uniformBuffer.model      = glm::rotate(glm::mat4(1.0f), time * glm::radians(20.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    uniformBuffer.view       = glm::lookAt(glm::vec3(1.0f, 0.0f, 0.3f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-    uniformBuffer.projection = glm::perspective(glm::radians(35.0f),
-                                                engine.swapchainExtent.width / (f32)(engine.swapchainExtent.height),
-                                                0.1f, 256.0f);
+    // uniformBuffer.model      = glm::rotate(glm::mat4(1.0f), time * glm::radians(20.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    // uniformBuffer.view       = glm::lookAt(glm::vec3(1.0f, 0.0f, 0.3f), glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+    // uniformBuffer.projection = glm::perspective(glm::radians(35.0f),
+    //                                             engine.swapchainExtent.width / (f32)(engine.swapchainExtent.height),
+    //                                             0.1f, 256.0f);
 
     uniformBuffer.projection[1][1] *= -1;
 
-    memcpy(&engine->vkData->uniformBuffersMapped[currentImage],
-           &uniformBuffer, sizeof(uniformBuffer));
+    memcpy(&engine->vkData->uniformBuffersMapped[currentImage], &uniformBuffer,
+           sizeof(uniformBuffer));
 }
 
 VkFormat findSupportedFormat
@@ -343,11 +340,9 @@ void createDepthResources
     const VkFormat depthFormat =
         findSupportedFormat(engine, candidates, VK_IMAGE_TILING_OPTIMAL,
                             VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
-    createImage(engine,
-                &engine->vkData->swapchainExtent.width,
-                &engine->vkData->swapchainExtent.height,
-                1, depthFormat,
-                VK_IMAGE_TILING_OPTIMAL,
+    createImage(engine, engine->vkData->swapchainExtent.width,
+                engine->vkData->swapchainExtent.height,
+                1, depthFormat, VK_IMAGE_TILING_OPTIMAL,
                 VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
                 engine->vkData->depthImage,

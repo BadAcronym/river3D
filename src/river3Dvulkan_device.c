@@ -258,8 +258,10 @@ void createLogicalDevice
 
     VkDeviceQueueCreateInfo *queueCreateInfos = 0;
 
-    // LOOKUP: do I need this to be a set?
-    std::set<u32> uniqueQueueFamilies =
+    // FIXME: do I need this to be a set? I think so, so I might want to de-duplicate
+    // and just push to a vector.
+    // std::set<u32> uniqueQueueFamilies =
+    u32 uniqueQueueFamilies[3] =
     {
         engine->vkData->logicalQueueFamilies.graphicsIndex,
         engine->vkData->logicalQueueFamilies.transferIndex,
@@ -267,11 +269,11 @@ void createLogicalDevice
     };
 
     f32 queuePriority = 1.0f;
-    for(u32 queueFamily : uniqueQueueFamilies)
+    for(size i = 0; i < sizeof uniqueQueueFamilies; ++i)
     {
         VkDeviceQueueCreateInfo queueCreateInfo = {0};
         queueCreateInfo.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-        queueCreateInfo.queueFamilyIndex = queueFamily;
+        queueCreateInfo.queueFamilyIndex = uniqueQueueFamilies[i];
         queueCreateInfo.queueCount       = 1;
         queueCreateInfo.pQueuePriorities = &queuePriority;
         pdArrPush(queueCreateInfos, queueCreateInfo);
@@ -285,8 +287,8 @@ void createLogicalDevice
     createInfo.pQueueCreateInfos       = queueCreateInfos;
     createInfo.queueCreateInfoCount    = pdArrSize(queueCreateInfos);
     createInfo.pEnabledFeatures        = &deviceFeatures;
-    createInfo.enabledExtensionCount   = pdArrSize(deviceExtensions);
-    createInfo.ppEnabledExtensionNames = deviceExtensions;
+    createInfo.enabledExtensionCount   = DEVICE_EXTENSION_COUNT;
+    createInfo.ppEnabledExtensionNames = requiredExtensions;
 
     #ifdef DEBUG
         createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;

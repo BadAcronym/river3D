@@ -2,6 +2,8 @@
 #include "river3D_vulkan.h"
 #include "rv_print_macros.h"
 
+#include "pd_dyn_arr.h"
+
 #include <vulkan/vulkan_core.h>
 
 #ifdef DEBUG
@@ -252,19 +254,20 @@ f_internal void populateDebugMessengerCreateInfo
 
 #endif
 
-f_internal StringView* getRequiredExtensions
+f_internal const char** getRequiredExtensions
 (
     void
 ){
-    // NOTE: need a replacement for GLFW here D:
     u32 glfwExtensionCount = 0;
     const char** glfwExtensions;
 
     glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
-    std::vector<const char*> extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
+    const char** extensions = 0;
+    pdArrReserve(extensions, glfwExtensionCount);
+    // (glfwExtensions, glfwExtensions + glfwExtensionCount);
 
     #ifdef DEBUG
-        extensions.emplace_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+        pdArrPush(extensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     #endif
 
     return extensions;
@@ -272,28 +275,27 @@ f_internal StringView* getRequiredExtensions
 
 f_internal bool checkInstanceExtensions
 (
-    StringView            *requiredExt,
+    const char            **requiredExt,
     VkExtensionProperties *instanceExt
 ){
-    for(const auto &required : *requiredExt)
+    for(size i = 0; i < pdArrSize(requiredExt); ++i)
     {
         VkBool32 extFound = VK_FALSE;
 
-            for(const auto &present : *instanceExt)
+        for(size j = 0; j < pdArrSize(instanceExt); ++j)
+        {
+            StringView required = pdCstrSV(requiredExt[i]);
+            StringView avail    = pdCstrSV(instanceExt[j].extensionName);
+
+            if(pdSVSame(required, avail))
             {
-                if(0 == strcmp(required, present.extensionName))
-                {
-                    extFound = VK_TRUE;
-                    break;
-                }
+                extFound = VK_TRUE;
+                break;
             }
+        }
         if(!extFound)
         {
-            StringView msg = cstr_sv("extension not found: ");
-            msg += required;
-
-            riverLog(msg, RIV_LOG_LEVEL_ERROR);
-
+            RV_ERROR("extension not found: '%s'", requiredExt[i]);
             return VK_FALSE;
         }
     }
@@ -323,24 +325,24 @@ f_internal void createInstance
     vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount,
                                            instanceExtensions);
 
-    StringView *requiredExtensions = getRequiredExtensions();
+    const char **requiredExtensions = getRequiredExtensions();
 
-    bool extOK = checkInstanceExtensions(&requiredExtensions, &instanceExtensions);
+    bool extOK = checkInstanceExtensions(requiredExtensions, instanceExtensions);
     RV_ASSERT(extOK, "extensions required, but not available!");
 
     VkInstanceCreateInfo createInfo = {0};
     createInfo.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     createInfo.pApplicationInfo        = &appInfo;
-    createInfo.enabledExtensionCount   = requiredExtensions.size();
+    createInfo.enabledExtensionCount   = pdArrSize(requiredExtensions);
     createInfo.ppEnabledExtensionNames = requiredExtensions;
     createInfo.enabledLayerCount       = 0;
 
     #ifdef DEBUG
         VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = {0};
-        createInfo.enabledLayerCount   = validationLayers.size();
+        createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;
         createInfo.ppEnabledLayerNames = validationLayers;
 
-        populateDebugMessengerCreateInfo(debugCreateInfo);
+        populateDebugMessengerCreateInfo(&debugCreateInfo);
         createInfo.pNext = (VkDebugUtilsMessengerCreateInfoEXT*)&debugCreateInfo;
     #else
         createInfo.enabledLayerCount = 0;
@@ -375,7 +377,7 @@ void vkInit
     createDepthResources(engine);
     createFramebuffers(engine);
 
-    createTextureImage(engine);
+    createTextureImage(engine, engine->config.projectTexturePath);
     createTextureSampler(engine);
 
     loadModel(engine, engine->config.projectModelPath);
@@ -477,12 +479,12 @@ void drawFrame
 
     VkSemaphore waitSemaphores[1] =
     {
-        engine.acquireSemaphore
+        engine->vkData->acquireSemaphore
     };
 
     VkSemaphore signalSemaphores[1] =
     {
-        engine.imageReadyForPresentSemaphores[imageIndex]
+        engine->vkData->iRPSemaphores[imageIndex]
     };
 
     VkPipelineStageFlags waitStages[2] =
@@ -493,16 +495,16 @@ void drawFrame
 
     VkSubmitInfo drawSubmitInfo = {0};
     drawSubmitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    drawSubmitInfo.waitSemaphoreCount   = sizeof waitSemaphores
+    drawSubmitInfo.waitSemaphoreCount   = sizeof waitSemaphores;
     drawSubmitInfo.pWaitSemaphores      = waitSemaphores;
-    drawSubmitInfo.signalSemaphoreCount = sizeof signalSemaphores
+    drawSubmitInfo.signalSemaphoreCount = sizeof signalSemaphores;
     drawSubmitInfo.pSignalSemaphores    = signalSemaphores;
     drawSubmitInfo.pWaitDstStageMask    = waitStages;
     drawSubmitInfo.commandBufferCount   = 1;
-    drawSubmitInfo.pCommandBuffers      = &engine->vkData->commandBuffers[currentFrame];
+    drawSubmitInfo.pCommandBuffers      = &engine->vkData->commandBuffers[engine->vkData->currentFrame];
 
-    res = vkQueueSubmit(engine->vkData->graphicsQueue, 1, &drawSubmitInfo,
-                        engine->vkData->inFlightFences[engine->vkData->currentFrame]);
+    VkResult res = vkQueueSubmit(engine->vkData->graphicsQueue, 1, &drawSubmitInfo,
+                                 engine->vkData->inFlightFences[engine->vkData->currentFrame]);
 
     RV_ASSERT(res == VK_SUCCESS, "failed to submit draw command buffer!");
 
@@ -514,7 +516,7 @@ void drawFrame
     VkPresentInfoKHR presentInfo = {0};
     presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     presentInfo.waitSemaphoreCount = 1;
-    presentInfo.pWaitSemaphores    = &engine.imageReadyForPresentSemaphores[imageIndex];
+    presentInfo.pWaitSemaphores    = &engine->vkData->iRPSemaphores[imageIndex];
     presentInfo.swapchainCount     = sizeof swapchains;
     presentInfo.pSwapchains        = swapchains;
     presentInfo.pImageIndices      = &imageIndex;

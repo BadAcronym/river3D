@@ -98,7 +98,8 @@ typedef struct RiverConfig
     u32        canvasHidth;
     u32        canvasHeight;
     u32        choices;
-    StringView projectName; // = "RV_UNINITIALIZED_STRING";
+    // TODO: init these in the init function
+    StringView projectName;        // = "RV_UNINITIALIZED_STRING";
     StringView projectVersion;     // = "RV_UNINITIALIZED_STRING";
     StringView projectLog;         // = "RV_UNINITIALIZED_PATH";
     StringView projectModelPath;   // = "RV_UNINITIALIZED_PATH";
@@ -165,6 +166,11 @@ typedef struct VulkanData
     VkDeviceMemory                   textureImageMemory;
     VkSampler                        textureSampler;
     VkSampleCountFlagBits            msaaSamples;
+    VkFence                          inFlightFence;
+    VkSemaphore                      imageAvailableSemaphore;
+    VkSemaphore                      renderFinishedSemaphore;
+    VkCommandPool                    commandPool;
+    VkCommandBuffer                  commandBuffer;
 }
 VulkanData;
 
@@ -246,7 +252,7 @@ extern void rvCloseLog
 
 #define VALIDATION_LAYER_COUNT 4
 
-const char* validationLayers[VALIDATION_LAYER_COUNT] =
+s_global const char* validationLayers[VALIDATION_LAYER_COUNT] =
 {
     "VK_LAYER_KHRONOS_validation",
     "VK_LAYER_KHRONOS_synchronization2",

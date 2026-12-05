@@ -19,8 +19,7 @@ void createSurface
     EngineData *engine
 ){
     // TODO: find out if I can create a surface smaller than the window.
-    VkResult result = glfwCreateWindowSurface(engine->vkData->instance,
-                                              engine->window, 0,
-                                              &engine->vkData->surface);
+    VkResult result = glfwCreateWindowSurface(engine->vkData->instance, engine->window,
+                                              0, &engine->vkData->surface);
     RV_ASSERT(result == VK_SUCCESS, "failed to create window surface!");
 }

@@ -1,9 +1,12 @@
 #include "river3D_main.h"
-#incldue "river3D_vulkan.h"
+#include "river3D_vulkan.h"
 #include "rv_print_macros.h"
 
 #include "imgsurf_main.h"
 
+#include "pd_dyn_arr.h"
+
+#include <math.h>
 #include <vulkan/vulkan_core.h>
 
 f_internal void copyBufferToImage
@@ -11,8 +14,8 @@ f_internal void copyBufferToImage
     EngineData     *engine,
     const VkBuffer buffer,
     const VkImage  image,
-    const u32      *width,
-    const u32      *height
+    const u32      width,
+    const u32      height
 ){
     VkCommandBuffer commandBuffer =
         setupCommandBuffer(engine, engine->vkData->graphicsCommandPool);
@@ -20,8 +23,8 @@ f_internal void copyBufferToImage
     VkBufferImageCopy region = {0};
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.layerCount = 1;
-    region.imageExtent.width           = *width;
-    region.imageExtent.height          = *height;
+    region.imageExtent.width           = width;
+    region.imageExtent.height          = height;
     region.imageExtent.depth           = 1;
 
     vkCmdCopyBufferToImage(commandBuffer, buffer, image,
@@ -34,14 +37,14 @@ f_internal void copyBufferToImage
 void transitionImageLayout
 (
     EngineData          *engine,
-    const VkImage       *image,
+    const VkImage       image,
     const u32           mipLevels,
     const VkFormat      format,
     const VkImageLayout oldLayout,
     const VkImageLayout newLayout
 ){
-    VkCommandBuffer commandBuffer = setupCommandBuffer(engine,
-                                                       engine->vkData->graphicsCommandPool);
+    VkCommandBuffer commandBuffer =
+        setupCommandBuffer(engine, engine->vkData->graphicsCommandPool);
 
     VkImageMemoryBarrier barrier = {0};
     barrier.sType                = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -49,7 +52,7 @@ void transitionImageLayout
     barrier.newLayout            = newLayout;
     barrier.srcQueueFamilyIndex  = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex  = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image                = *image;
+    barrier.image                = image;
 
     if(newLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
     {
@@ -115,9 +118,9 @@ f_internal void generateMipmaps
 (
     EngineData    *engine,
     const VkImage image,
-    const u32     *mipLevels,
-    const i32     *texWidth,
-    const i32     *texHeight
+    const u32     mipLevels,
+    const i32     texWidth,
+    const i32     texHeight
 ){
     VkCommandBuffer commandBuffer =
         setupCommandBuffer(engine, engine->vkData->graphicsCommandPool);
@@ -132,10 +135,10 @@ f_internal void generateMipmaps
     imgMB.subresourceRange.layerCount     = 1;
     imgMB.subresourceRange.levelCount     = 1;
 
-    i32 mipWidth  = *texWidth;
-    i32 mipHeight = *texHeight;
+    i32 mipWidth  = texWidth;
+    i32 mipHeight = texHeight;
 
-    for(u32 i = 1; i < *mipLevels; ++i)
+    for(u32 i = 1; i < mipLevels; ++i)
     {
         imgMB.subresourceRange.baseMipLevel = i - 1;
         imgMB.oldLayout                     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -188,7 +191,7 @@ f_internal void generateMipmaps
         }
     }
 
-    imgMB.subresourceRange.baseMipLevel = *mipLevels - 1;
+    imgMB.subresourceRange.baseMipLevel = mipLevels - 1;
     imgMB.oldLayout                     = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     imgMB.newLayout                     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     imgMB.srcAccessMask                 = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -204,76 +207,92 @@ f_internal void generateMipmaps
 
 void createTextureImage
 (
-    EngineData *engine
+    EngineData *engine,
+    StringView path
 ){
-    u32 texWidth;
-    u32 texHeight;
-    // u32 texChannels;
+    char pathBuf[4096];
+    pdSVCstr(path, pathBuf);
 
-    u08 *pixels = imLoadFile(path, &texWidth, &texHeight, &texChannels, channels,
-                             bitdepth);
+    u32 texWidth  = 0;
+    u32 texHeight = 0;
+    u64 bytesRead = 0;
+
+    u08 *pixels = imLoadFile(pathBuf, &texWidth, &texHeight, IM_CHANNELS_4, 8, &bytesRead);
     if(!pixels)
     {
-        RV_ERROR("failed to load texture image '"PRI_SV"'.", PRI_SV(path));
+        RV_ERROR("failed to load texture image '%s'.", pathBuf);
     }
 
-    // casting to a u32 should do the same thing as floor()
-    engine->vkData->mipLevels = ((u32)log2(max(texWidth, texHeight))) + 1;
+    if(texWidth > texHeight)
+    {
+        engine->vkData->mipLevels = (u32)log2(texWidth) + 1;
+    }
+    else
+    {
+        engine->vkData->mipLevels = (u32)log2(texHeight) + 1;
+    }
 
     VkDeviceSize imageSize = texWidth * texHeight * 4;
 
-    std::set<u32> uniqueFamilyIndices =
+    u32 *uniqueFamilyIndices = 0;
+    if(engine->vkData->logicalQueueFamilies.graphicsIndex !=
+       engine->vkData->logicalQueueFamilies.transferIndex
+    ){
+        pdArrPush(uniqueFamilyIndices, engine->vkData->logicalQueueFamilies.graphicsIndex);
+        pdArrPush(uniqueFamilyIndices, engine->vkData->logicalQueueFamilies.transferIndex);
+    }
+    else
     {
-        engine.logicalQueueFamilies.graphicsIndex,
-        engine.logicalQueueFamilies.transferIndex
-    };
+        pdArrPush(uniqueFamilyIndices, engine->vkData->logicalQueueFamilies.graphicsIndex);
+    }
 
     VkBuffer stagingBuffer = {0};
     VkDeviceMemory stagingBufferMemory = {0};
 
-    createBuffer(engine, imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+    createBuffer(engine, imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                  VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                  stagingBuffer, stagingBufferMemory, uniqueFamilyIndices);
 
     void *data = 0;
-    vkMapMemory(engine.logicalDevice, stagingBufferMemory, 0, imageSize, 0, &data);
+    vkMapMemory(engine->vkData->logicalDevice, stagingBufferMemory, 0, imageSize, 0,
+                &data);
     memcpy(data, pixels, (size)(imageSize));
-    vkUnmapMemory(engine.logicalDevice, stagingBufferMemory);
+    vkUnmapMemory(engine->vkData->logicalDevice, stagingBufferMemory);
 
     free(pixels);
 
-    createImage(engine, texWidth, texHeight, engine.mipLevels, VK_FORMAT_R8G8B8A8_SRGB,
+    createImage(engine, texWidth, texHeight, engine->vkData->mipLevels,
+                VK_FORMAT_R8G8B8A8_SRGB,
                 VK_IMAGE_TILING_OPTIMAL,
                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                 VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                 VK_IMAGE_USAGE_SAMPLED_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                engine.textureImage, engine.textureImageMemory);
+                engine->vkData->textureImage, engine->vkData->textureImageMemory);
 
-    transitionImageLayout(engine, engine.textureImage, engine.mipLevels,
+    transitionImageLayout(engine, engine->vkData->textureImage,
+                          engine->vkData->mipLevels,
                           VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_LAYOUT_UNDEFINED,
                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
 
-    copyBufferToImage(engine, stagingBuffer, engine.textureImage, (u32)(texWidth),
-                      (u32)(texHeight));
+    copyBufferToImage(engine, stagingBuffer, engine->vkData->textureImage,
+                      texWidth, texHeight);
 
-    generateMipmaps(engine, engine.textureImage, engine.mipLevels, (i32)(texWidth),
-                    (i32)(texHeight));
+    generateMipmaps(engine, engine->vkData->textureImage, engine->vkData->mipLevels,
+                    texWidth, texHeight);
 
-    vkDestroyBuffer(engine.logicalDevice, stagingBuffer, 0);
-    vkFreeMemory(engine.logicalDevice, stagingBufferMemory, 0);
+    vkDestroyBuffer(engine->vkData->logicalDevice, stagingBuffer, 0);
+    vkFreeMemory(engine->vkData->logicalDevice, stagingBufferMemory, 0);
 
-    engine.textureImageView = createImageView(engine, engine->vkData->textureImage,
-                                              engine->vkData->mipLevels,
-                                              VK_FORMAT_R8G8B8A8_SRGB,
-                                              VK_IMAGE_ASPECT_COLOR_BIT);
+    engine->vkData->textureImageView =
+        createImageView(engine, engine->vkData->textureImage, engine->vkData->mipLevels,
+                        VK_FORMAT_R8G8B8A8_SRGB, VK_IMAGE_ASPECT_COLOR_BIT);
 }
 
 void createImage
 (
     const EngineData            *engine,
-    const u32                   *width,
-    const u32                   *height,
+    const u32                   width,
+    const u32                   height,
     const u32                   mipLevels,
     const VkFormat              format,
     const VkImageTiling         tiling,
@@ -282,7 +301,7 @@ void createImage
     VkImage                     image,
     VkDeviceMemory              imageMem
 ){
-    VkImageCreateInfo imageCreateInfo = {0};
+    VkImageCreateInfo imageCI = {0};
     imageCI.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     imageCI.imageType     = VK_IMAGE_TYPE_2D;
     imageCI.extent.width  = width;
@@ -310,14 +329,14 @@ void createImage
     VkMemoryAllocateInfo mAllocInfo = {0};
     mAllocInfo.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     mAllocInfo.allocationSize  = imageMemRequirements.size;
-    mAllocInfo.memoryTypeIndex = findSuitableMemoryType(engine,
-                                                        imageMemRequirements.memoryTypeBits,
-                                                        memPropFlags);
+    mAllocInfo.memoryTypeIndex =
+        findSuitableMemoryType(engine, imageMemRequirements.memoryTypeBits,
+                               memPropFlags);
 
     result = vkAllocateMemory(engine->vkData->logicalDevice, &mAllocInfo, 0, &imageMem);
     RV_ASSERT(result == VK_SUCCESS, "failed to allocate image memory!");
 
-    vkBindImageMemory(engine.logicalDevice, image, imageMem, 0);
+    vkBindImageMemory(engine->vkData->logicalDevice, image, imageMem, 0);
 }
 
 VkImageView createImageView
@@ -341,7 +360,8 @@ VkImageView createImageView
 
     VkImageView imageView;
 
-    VkResult result = vkCreateImageView(engine.logicalDevice, &viewCI, 0, &imageView);
+    VkResult result = vkCreateImageView(engine->vkData->logicalDevice, &viewCI, 0,
+                                        &imageView);
     RV_ASSERT(result == VK_SUCCESS, "failed to create texture image view!");
 
     return imageView;
@@ -367,7 +387,7 @@ void createTextureSampler
     samplerCI.mipmapMode              = VK_SAMPLER_MIPMAP_MODE_LINEAR;
     samplerCI.mipLodBias              = 0.0f;
     samplerCI.minLod                  = 0.0f;
-    samplerCI.maxLod                  = engine.mipLevels;
+    samplerCI.maxLod                  = engine->vkData->mipLevels;
 
     VkResult result = vkCreateSampler(engine->vkData->logicalDevice, &samplerCI, 0,
                                       &engine->vkData->textureSampler);

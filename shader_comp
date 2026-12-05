@@ -1,0 +1,29 @@
+#!/bin/bash
+
+compileShader()
+{
+    if [[ ! -d "./bin/" ]]
+    then
+        mkdir "./bin/"
+    fi
+
+    name=$(basename $1)
+    target="./bin/${name%.*}.spv"
+    cmd="glslc $1 -o $target"
+
+    echo "compiling shader: $1 with command:"
+    echo $cmd
+
+    $cmd
+    if [[ $? != 0 ]]
+    then
+        exit $?
+    fi
+
+    echo -e "\033[32;1mCompiled $target \033[32;1msuccessfully!\033[0m"
+}
+
+for shader in ./src/shaders/*
+do
+    compileShader $shader
+done

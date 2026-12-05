@@ -36,27 +36,26 @@ f_internal VkResult CreateDebugUtilsMessengerEXT
     }
 }
 
-f_internal StringView* getRequiredExtensions
+f_internal const char **getRequiredExtensions
 (
     void
 ){
-    StringView *extensions = 0;
+    const char **extensions = 0;
 
-    // TODO: need to figure out what other extensions I'll need instead
-    // u32 glfwExtensionCount = 0;
-    // const char** glfwExtensions;
-    //
-    // glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
-    // pdArrReserve(extensions, glfwExtensions + glfwExtensionCount);
+    u32 glfwExtensionCount = 0;
+    const char** glfwExtensions;
+
+    glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
+    pdArrReserve(extensions, glfwExtensionCount);
 
     #ifdef DEBUG
-        StringView debugUtils = pdCstrSV(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-        pdArrPush(extensions, debugUtils);
+        pdArrPush(extensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     #endif
 
     return extensions;
 }
 
+#ifdef DEBUG
 f_internal bool checkValidationLayerSupport
 (
     void
@@ -91,6 +90,7 @@ f_internal bool checkValidationLayerSupport
 notFound:
     return false;
 }
+#endif
 
 f_internal void populateDebugMessengerCreateInfo
 (
@@ -112,7 +112,7 @@ f_internal void populateDebugMessengerCreateInfo
 
 f_internal bool checkInstanceExtensions
 (
-    StringView            *requiredExt,
+    const char            **requiredExt,
     VkExtensionProperties *instanceExt
 ){
     RV_DEBUG("Present:");
@@ -124,20 +124,21 @@ f_internal bool checkInstanceExtensions
     RV_DEBUG("Required:");
     for(u64 i = 0, N = pdArrSize(requiredExt); i < N; ++i)
     {
-        bool extFound = false;
+        bool       extFound = false;
+        StringView required = pdCstrSV(requiredExt[i]);
         for(u64 j = 0, N = pdArrSize(instanceExt); j < N; ++j)
         {
-            StringView curr = pdCstrSV(instanceExt[i].extensionName);
-            if(pdSVSame(requiredExt[i], curr))
+            StringView avail    = pdCstrSV(instanceExt[i].extensionName);
+            if(pdSVSame(required, avail))
             {
-                RV_DEBUG("found:\t"PRI_SV, ARG_SV(requiredExt[i]));
+                RV_DEBUG("found:\t"PRI_SV, ARG_SV(required));
                 extFound = true;
                 break;
             }
         }
         if(!extFound)
         {
-            RV_DEBUG("not found:\t"PRI_SV, ARG_SV(requiredExt[i]));
+            RV_DEBUG("not found:\t"PRI_SV, ARG_SV(required));
             return false;
         }
     }
@@ -170,12 +171,8 @@ void rvCreateInstance
     vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount,
                                            instanceExtensions);
 
-    StringView *requiredExtensions = getRequiredExtensions();
-    if(checkInstanceExtensions(requiredExtensions, instanceExtensions))
-    {
-        RV_DEBUG("All required extensions are present.");
-    }
-    else
+    const char **requiredExtensions = getRequiredExtensions();
+    if(!checkInstanceExtensions(requiredExtensions, instanceExtensions))
     {
         RV_ERROR("extensions required, but not available!");
     }
@@ -185,12 +182,11 @@ void rvCreateInstance
     createInfo.pApplicationInfo        = &appInfo;
     createInfo.enabledExtensionCount   = (u32)(pdArrSize(requiredExtensions));
 
-    // FIXME: turn into buffer of const char *?
     createInfo.ppEnabledExtensionNames = requiredExtensions;
     createInfo.enabledLayerCount       = 0;
 
-    VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = {0};
     #ifdef DEBUG
+        VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = {0};
         createInfo.enabledLayerCount   = (u32)(pdArrSize(validationLayers));
         createInfo.ppEnabledLayerNames = validationLayers;
 
@@ -204,11 +200,10 @@ void rvCreateInstance
     if(vkCreateInstance(&createInfo, 0, &engine->vkData->instance) != VK_SUCCESS)
     {
         RV_ERROR("failed to create instance.");
+        return;
     }
-    else
-    {
-        RV_DEBUG("Successfully created instance.");
-    }
+
+    RV_TRACE("Successfully created instance.");
 }
 
 #ifdef DEBUG
@@ -264,7 +259,7 @@ void rvCreateFramebuffers
 
     for(u64 i = 0; i < pdArrSize(engine->vkData->swapchainImageViews); ++i)
     {
-        VkImageView attachments[] = { swapchainImageViews[i] };
+        VkImageView attachments[] = { engine->vkData->swapchainImageViews[i] };
 
         VkFramebufferCreateInfo framebufferInfo = {0};
         framebufferInfo.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -321,15 +316,12 @@ void rvCreateCommandBuffer
 ){
     VkCommandBufferAllocateInfo allocInfo = {0};
     allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    // TESTING: unsure
-    // allocInfo.commandPool        = pipeline::commandPool;
-    allocInfo.commandPool        = engine->vkData->graphicsCommandPool;
+    allocInfo.commandPool        = engine->vkData->commandPool;
     allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     allocInfo.commandBufferCount = 1;
 
-    // TESTING: unsure what the pipeline command buffer is here
     if(vkAllocateCommandBuffers(engine->vkData->logicalDevice, &allocInfo,
-                                &pipeline::commandBuffer) != VK_SUCCESS)
+                                &engine->vkData->commandBuffer) != VK_SUCCESS)
     {
         RV_ERROR("failed to allocate command buffers!");
     }
@@ -408,22 +400,15 @@ void rvCreateSyncObjects
 
     if((vkCreateSemaphore(engine->vkData->logicalDevice, &semaphoreInfo, 0,
                           &engine->vkData->imageAvailableSemaphore)) != VK_SUCCESS ||
-       (vkCreateSemaphore(engine->vkData->logicalDevice, &semaphoreInfo, 0, &renderFinishedSemaphore)) != VK_SUCCESS
+       (vkCreateSemaphore(engine->vkData->logicalDevice, &semaphoreInfo, 0,
+                          &engine->vkData->renderFinishedSemaphore)) != VK_SUCCESS
     ){
         RV_ERROR("failed to create semaphores!");
-    }
-    else
-    {
-        RV_DEBUG("Successfully created semaphores.");
     }
 
     if((vkCreateFence(engine->vkData->logicalDevice, &fenceInfo, 0,
                       &engine->vkData->inFlightFence)) != VK_SUCCESS
     ){
         RV_ERROR("failed to create fence!");
-    }
-    else
-    {
-        RV_DEBUG("Successfully created fence.");
     }
 }

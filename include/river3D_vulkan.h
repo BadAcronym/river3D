@@ -58,8 +58,8 @@ extern void createBuffer
     const VkBufferUsageFlags    usageFlags,
     const VkMemoryPropertyFlags memPropFlags,
     VkBuffer                    buffer,
-    VkDeviceMemory              *bufferMemory,
-    const u32                   *uniqueQueueFamilies // was a const std::set
+    VkDeviceMemory              bufferMemory,
+    const u32                   *uniqueQueueFamilies
 );
 
 extern void createDepthResources
@@ -70,8 +70,8 @@ extern void createDepthResources
 extern u32 findSuitableMemoryType
 (
     const EngineData            *engine,
-    const u32                   *typeFilter,
-    const VkMemoryPropertyFlags *flags
+    const u32                   typeFilter,
+    const VkMemoryPropertyFlags flags
 );
 
 extern void createVertexBuffer
@@ -111,8 +111,8 @@ extern VkVertexInputAttributeDescription *getVertexAttributeDescriptions
 extern void createImage
 (
     const EngineData            *engine,
-    const u32                   *width,
-    const u32                   *height,
+    const u32                   width,
+    const u32                   height,
     const u32                   mipLevels,
     const VkFormat              format,
     const VkImageTiling         tiling,
@@ -133,7 +133,8 @@ extern VkImageView createImageView
 
 extern void createTextureImage
 (
-    EngineData *engine
+    EngineData *engine,
+    StringView path
 );
 
 extern void createTextureSampler
