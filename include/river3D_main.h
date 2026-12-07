@@ -109,6 +109,40 @@ typedef struct RiverConfig
 }
 RiverConfig;
 
+typedef struct AsciiKey
+{
+    u08 key;
+    u08 raw;
+}
+AsciiKey;
+
+typedef struct RiverTime
+{
+    i64 s;
+    i64 ns;
+}
+RiverTime;
+
+typedef struct Coordinates
+{
+    f32 x;
+    f32 y;
+}
+Coordinates;
+
+typedef struct RiverControls
+{
+    u64         keymap;
+    u64         buttonmap;
+    Coordinates pointer;
+    RiverTime   lastScrollTime;
+    u64         rumble;
+    u08         keycodes[128];
+    u08         buttoncodes[64];
+    char        ascii;
+}
+RiverControls;
+
 typedef struct VulkanData
 {
     #ifdef DEBUG
