@@ -31,6 +31,7 @@ vendor/imgsurf/src/imgsurf_format_qoi.c \
 vendor/imgsurf/src/imgsurf_format_png.c \
 vendor/imgsurf/vendor/datasurf/src/datasurf_zlib.c \
 vendor/imgsurf/vendor/datasurf/src/datasurf_algo_deflate.c \
+vendor/imgsurf/vendor/datasurf/vendor/puddle/src/pd_util.c \
 vendor/imgsurf/vendor/datasurf/vendor/puddle/src/pd_string_view.c \
 vendor/imgsurf/vendor/datasurf/vendor/puddle/src/linux_pd_path.c \
 -c"
@@ -59,7 +60,7 @@ vendor/vertstream/src/vertstream_main.c \
 
 args_release="-O2"
 
-args_debug="-DDEBUG -g -O0"
+args_debug="-DDEBUG -DRV_PRI_DEBUG -g -O0"
 
 args_asan="$args_debug -DASAN \
 -fsanitize=address,leak,undefined \
@@ -108,7 +109,7 @@ function compile()
     echo -e "\033[36mcreating static libary libriver3Dcommon.a...\033[0m"
     echo ""
     ar rcs ./bin/$build/libriver3Dcommon.a pd_string_view.o \
-    river3D_common.o linux_river3Dcommon.o linux_pd_path.o imgsurf_main.o \
+    river3D_common.o linux_river3Dcommon.o linux_pd_path.o pd_util.o imgsurf_main.o \
     imgsurf_format_bmp.o imgsurf_format_qoi.o imgsurf_format_png.o datasurf_zlib.o \
     datasurf_algo_deflate.o
 

@@ -258,13 +258,8 @@ f_internal const char** getRequiredExtensions
 (
     void
 ){
-    u32 glfwExtensionCount = 0;
-    const char** glfwExtensions;
-
-    glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
-    const char** extensions = 0;
-    pdArrReserve(extensions, glfwExtensionCount);
-    // (glfwExtensions, glfwExtensions + glfwExtensionCount);
+    u32 extensionCount = 0;
+    const char** extensions = getRequiredInstanceExtensions(&extensionCount);
 
     #ifdef DEBUG
         pdArrPush(extensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);

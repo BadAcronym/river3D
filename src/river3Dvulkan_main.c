@@ -13,7 +13,7 @@ f_internal VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback
     const VkDebugUtilsMessengerCallbackDataEXT *pCallbackData,
     void                                       *pUserData
 ){
-    RV_ERROR("validation layer: %s", pCallbackData->pMessage);
+    RV_DEBUG("validation layer: %s", pCallbackData->pMessage);
     return VK_FALSE;
 }
 
@@ -34,25 +34,6 @@ f_internal VkResult CreateDebugUtilsMessengerEXT
     {
         return VK_ERROR_EXTENSION_NOT_PRESENT;
     }
-}
-
-f_internal const char **getRequiredExtensions
-(
-    void
-){
-    const char **extensions = 0;
-
-    u32 glfwExtensionCount = 0;
-    const char** glfwExtensions;
-
-    glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
-    pdArrReserve(extensions, glfwExtensionCount);
-
-    #ifdef DEBUG
-        pdArrPush(extensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-    #endif
-
-    return extensions;
 }
 
 #ifdef DEBUG
@@ -113,22 +94,24 @@ f_internal void populateDebugMessengerCreateInfo
 f_internal bool checkInstanceExtensions
 (
     const char            **requiredExt,
-    VkExtensionProperties *instanceExt
+    u32                   numRequired,
+    VkExtensionProperties *instanceExt,
+    u32                   numInstance
 ){
     RV_DEBUG("Present:");
-    for(u64 i = 0, N = pdArrSize(instanceExt); i < N; ++i)
+    for(u64 i = 0; i < numInstance; ++i)
     {
         RV_DEBUG("%s", instanceExt[i].extensionName);
     }
 
-    RV_DEBUG("Required:");
-    for(u64 i = 0, N = pdArrSize(requiredExt); i < N; ++i)
+    RV_DEBUG("\nRequired:");
+    for(u64 i = 0; i < numRequired; ++i)
     {
         bool       extFound = false;
         StringView required = pdCstrSV(requiredExt[i]);
-        for(u64 j = 0, N = pdArrSize(instanceExt); j < N; ++j)
+        for(u64 j = 0; j < numInstance; ++j)
         {
-            StringView avail    = pdCstrSV(instanceExt[i].extensionName);
+            StringView avail = pdCstrSV(instanceExt[i].extensionName);
             if(pdSVSame(required, avail))
             {
                 RV_DEBUG("found:\t"PRI_SV, ARG_SV(required));
@@ -138,12 +121,12 @@ f_internal bool checkInstanceExtensions
         }
         if(!extFound)
         {
-            RV_DEBUG("not found:\t"PRI_SV, ARG_SV(required));
+            RV_ERROR("not found: '"PRI_SV"'", ARG_SV(required));
             return false;
         }
     }
 
-    return false;
+    return true;
 }
 
 void rvCreateInstance
@@ -171,23 +154,26 @@ void rvCreateInstance
     vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount,
                                            instanceExtensions);
 
-    const char **requiredExtensions = getRequiredExtensions();
-    if(!checkInstanceExtensions(requiredExtensions, instanceExtensions))
-    {
+    u32 count = 0;
+    const char **requiredExtensions = getRequiredInstanceExtensions(&count);
+
+    if(!checkInstanceExtensions(requiredExtensions, count, instanceExtensions,
+                                instanceExtensionCount)
+    ){
         RV_ERROR("extensions required, but not available!");
     }
 
     VkInstanceCreateInfo createInfo = {0};
     createInfo.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     createInfo.pApplicationInfo        = &appInfo;
-    createInfo.enabledExtensionCount   = (u32)(pdArrSize(requiredExtensions));
+    createInfo.enabledExtensionCount   = count;
 
     createInfo.ppEnabledExtensionNames = requiredExtensions;
     createInfo.enabledLayerCount       = 0;
 
     #ifdef DEBUG
         VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = {0};
-        createInfo.enabledLayerCount   = (u32)(pdArrSize(validationLayers));
+        createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;
         createInfo.ppEnabledLayerNames = validationLayers;
 
         populateDebugMessengerCreateInfo(&debugCreateInfo);
@@ -239,8 +225,9 @@ void rvCreateSurface
 (
     EngineData *engine
 ){
-    if(glfwCreateWindowSurface(engine->vkData->instance, engine->window, 0,
-                               &engine->vkData->surface) != VK_SUCCESS
+    // TODO: create surface
+    if(createWindowSurface(engine->vkData->instance, engine->window, 0,
+                           &engine->vkData->surface) != VK_SUCCESS
     ){
         RV_ERROR("failed to create window surface!");
     }

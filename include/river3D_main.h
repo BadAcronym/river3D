@@ -4,7 +4,6 @@
 #include "pd_string_view.h"
 
 #include <vulkan/vulkan_core.h>
-#include <GLFW/glfw3.h>
 
 #define bool  _Bool
 #define true  1
@@ -236,7 +235,6 @@ typedef struct EngineData
 {
     const char        *windowName;
     bool              framebufferResized;
-    GLFWwindow        *window;
     VulkanData        *vkData;
     RiverConfig       config;
 
@@ -269,8 +267,7 @@ typedef struct EngineData
     Screen            *screen;
     XRenderPictFormat *format;
     Visual            *visual;
-    // TODO: replace glfw
-    // Window            window;
+    Window            window;
     GC                context;
     Picture           blitDstPict;
 
@@ -434,15 +431,14 @@ extern void rvCloseLog
 
 #ifdef DEBUG
 
-#define VALIDATION_LAYER_COUNT 4
+#define VALIDATION_LAYER_COUNT 1
 
 s_global const char* validationLayers[VALIDATION_LAYER_COUNT] =
 {
     "VK_LAYER_KHRONOS_validation",
-    "VK_LAYER_KHRONOS_synchronization2",
+    // "VK_LAYER_KHRONOS_synchronization2",
     // "VK_LAYER_LUNARG_crash_diagnostic",
-    "VK_LAYER_LUNARG_monitor",
-    "VK_LAYER_RTSS"
+    // "VK_LAYER_LUNARG_monitor",
 };
 #endif
 

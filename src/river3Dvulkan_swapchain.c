@@ -32,7 +32,8 @@ f_internal inline u32 clamp
 f_internal VkExtent2D chooseSwapExtent
 (
     const VkSurfaceCapabilitiesKHR *capabilities,
-    GLFWwindow                     *window
+    u32                            width,
+    u32                            height
 ){
     if(capabilities->currentExtent.width != U32MAX)
     {
@@ -40,13 +41,9 @@ f_internal VkExtent2D chooseSwapExtent
     }
     else
     {
-        i32 width  = 0;
-        i32 height = 0;
-        glfwGetFramebufferSize(window, &width, &height);
-
         VkExtent2D actualExtent =
         {
-            (u32)width, (u32)height
+            width, height
         };
 
         actualExtent.width = clamp(actualExtent.width,
@@ -280,12 +277,13 @@ void recreateSwapchain
     i32 width  = 0;
     i32 height = 0;
 
-    glfwGetFramebufferSize(engine->window, &width, &height);
+    // TODO: figure out this resize loop
+    getFramebufferSize(engine, &width, &height);
 
     while(width == 0 || height == 0)
     {
-        glfwGetFramebufferSize(engine->window, &width, &height);
-        glfwWaitEvents();
+        getFramebufferSize(engine->window, &width, &height);
+        waitEvents();
     }
 
     vkDeviceWaitIdle(engine->vkData->logicalDevice);
