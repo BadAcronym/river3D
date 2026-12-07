@@ -54,6 +54,11 @@
 #define RV_OFFSET_VERTEX_TEXTURE 12
 #define RV_OFFSET_VERTEX_COLOUR  20
 
+#define RV_RENDERER_SOFTWARE     0
+#define RV_RENDERER_OPENGL       1
+#define RV_RENDERER_VULKAN       2
+#define RV_RENDERER_DIRECTX      3
+
 typedef struct Vertex
 {
     i32 x;
@@ -229,43 +234,188 @@ RiverImage;
 
 typedef struct EngineData
 {
-    StringView        windowName;
+    const char        *windowName;
     bool              framebufferResized;
     GLFWwindow        *window;
     VulkanData        *vkData;
     RiverConfig       config;
+
+#ifdef BUILD_WINDOWS
+    HINSTANCE          instance;
+    HWND               window;
+    HDC                context;
+    HBITMAP            cursorBitmap;
+    HBITMAP            cursorMask;
+    HCURSOR            hCursor;
+#endif
+
+    void    (*init)           (struct EngineData *engine);
+    i32     (*shutdown)       (struct EngineData *engine);
+    void    (*bltBuffer)      (struct EngineData *engine);
+
+    void    (*loadText)       (struct EngineData *engine,    RiverImage *image,
+                               StringView        *sv,        u08        font,
+                               u16          charsize,   u32        spacing,
+                               u32               offsetX,    u32        offsetY);
+
+    void    (*compositeImage) (struct EngineData *engine,    RiverImage *src,
+                               RiverImage        *dst,       u08        pictop,
+                               u32               offsetSrcX, u32        offsetSrcY,
+                               u32               offsetDstX, u32        offsetDstY,
+                               u32               cropWidth,  u32        cropHeight);
 
 #ifdef BUILD_LINUX
     Display           *display;
     Screen            *screen;
     XRenderPictFormat *format;
     Visual            *visual;
-    // TODO: replace glfw!
+    // TODO: replace glfw
     // Window            window;
     GC                context;
     Picture           blitDstPict;
-#endif
 
-#ifdef BUILD_WINDOWS
-    HINSTANCE         instance;
-    HWND              window;
-    HDC               context;
-    HBITMAP           cursorBitmap;
-    HBITMAP           cursorMask;
-    HCURSOR           hCursor;
+    // X11
+    int          (*xPending)           (Display *display);
+    int          (*xNextEvent)         (Display *display, XEvent *event);
+
+    Display*     (*xOpenDisplay)       (const char *name);
+
+    int          (*xFree)              (void *data);
+
+    Atom         (*xInternAtom)        (Display *display, const char *name,
+                                        Bool    only);
+
+    Status       (*xGetWinAttr)        (Display           *display, Window w,
+                                        XWindowAttributes *wAttr);
+
+    Status       (*xSetWMProtocols)    (Display *display, Window  w,
+                                        Atom    *proto,   i32 count);
+
+    Colormap     (*xCreateColormap)    (Display *display, Window  w,
+                                        Visual  *visual,  i32 alloc);
+
+    XVisualInfo* (*xGetVisualInfo)     (Display     *display, long infoMask,
+                                        XVisualInfo *vInfo,   int  *nItems);
+
+    char*        (*xKeySymToString)    (KeySym keysym);
+
+    XImage*      (*xCreateImage)       (Display *display, Visual *visual,
+                                        u32     depth,    i32    format,
+                                        i32     offset,   char   *data,
+                                        u32     width,    u32    height,
+                                        i32     bitPad,   i32    bytesPL);
+
+    XImage*      (*xGetImage)          (Display *display, Drawable d,
+                                        i32     x,        i32      y,
+                                        u32     width,    u32      height,
+                                        u64     plane,    i32      format);
+
+    int          (*xPutImage)          (Display *display, Drawable d,
+                                        GC      gc,       XImage   *image,
+                                        i32     srcX,     i32      srcY,
+                                        i32     dstX,     i32      dstY,
+                                        u32     width,    u32      height);
+
+    Pixmap       (*xCreatePixmap)      (Display *display, Drawable d,
+                                        u32     width,    u32      height,
+                                        u32     depth);
+
+    int          (*xFreePixmap)        (Display *display, Pixmap pixmap);
+
+    Window       (*xDefRootWindow)     (Display *display);
+
+    KeySym       (*xkbcodeToKeysym)    (Display *display, KeyCode kc,
+                                        i32     group,    i32     level);
+
+    Window       (*xCreateWindow)      (Display  *display, Window               parent,
+                                        i32      x,        i32                  y,
+                                        u32      width,    u32                  height,
+                                        u32      borderW,  i32                  depth,
+                                        u32      class,    Visual               *visual,
+                                        u64      mask,     XSetWindowAttributes *attr);
+
+    int          (*xStoreName)         (Display    *display, Window w,
+                                        const char *name);
+
+    int          (*xSelectInput)       (Display *display, Window w,
+                                        i64     eventMask);
+
+    int          (*xMapWindow)         (Display *display, Window w);
+
+    GC           (*xCreateGC)          (Display  *display, Drawable  d,
+                                        u64      mask,     XGCValues *values);
+
+    int          (*xFreeGC)            (Display *display, GC gc);
+
+    int          (*xDestroyWindow)     (Display *display, Window w);
+
+    int          (*xCloseDisplay)      (Display *display);
+
+    // Xcursor
+    int    (*xDefineCursor)  (Display *display, Window w, Cursor cursor);
+
+    Cursor (*xCursorImgLoad) (Display *display, XcursorImage *img);
+
+    // XRender
+
+    Picture (*xRenderCreatePicture) (Display                        *display,
+                                     Drawable                       drawable,
+                                     const XRenderPictFormat        *format,
+                                     unsigned long                  valuemask,
+                                     const XRenderPictureAttributes *attributes);
+
+    XRenderPictFormat* (*xRenderFindStFormat) (Display *display, int format);
+
+    void (*xRenderComp) (Display *display,
+                         int     op,      Picture src,
+                         Picture mask,    Picture dst,
+                         i32     src_x,   i32     src_y,
+                         i32     mask_x,  i32     mask_y,
+                         i32     dst_x,   i32     dst_y,
+                         u32     width,   u32     height);
+
+    void (*xRenderSetPicTrans)  (Display    *display, Picture picture,
+                                 XTransform *transform);
+
+    void (*xRenderSetPicFilter) (Display    *display, Picture picture,
+                                 const char *filter,  XFixed  *params,
+                                 i32        nparams);
 #endif
 }
 EngineData;
 
-extern void vkInit
+extern void rvInit
 (
     EngineData *engine
 );
 
-extern void vkShutdown
+extern void rvShutdown
 (
     EngineData *engine
 );
+
+extern void rvResolveFunctions
+(
+    EngineData *engine,
+    StringView libpath,
+    u08        renderer
+);
+
+#ifdef BUILD_LINUX
+extern AsciiKey rvProcessXKey
+(
+    EngineData *engine,
+    XEvent     *event
+);
+#endif
+
+#ifdef BUILD_WINDOWS
+extern AsciiKey rvProcessWin32Key
+(
+    WPARAM wParam,
+    u08    ascii
+);
+#endif
 
 extern void rvDrawFrame
 (
