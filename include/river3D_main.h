@@ -58,6 +58,51 @@
 #define RV_RENDERER_VULKAN       2
 #define RV_RENDERER_DIRECTX      3
 
+#define RV_ASCII_CURSOR             0x01
+#define RV_ASCII_UP                 0x02
+#define RV_ASCII_DOWN               0x03
+#define RV_ASCII_LEFT               0x04
+#define RV_ASCII_RIGHT              0x05
+#define RV_ASCII_BACKSPACE          0x08
+#define RV_ASCII_TAB                0x09
+#define RV_ASCII_ENTER              0x0A
+#define RV_ASCII_LSHIFT             0x0E
+#define RV_ASCII_RSHIFT             0x0F
+#define RV_ASCII_LCTRL              0x11
+#define RV_ASCII_RCTRL              0x12
+#define RV_ASCII_LALT               0x13
+#define RV_ASCII_ALTGR              0x14
+#define RV_ASCII_ESCAPE             0x1B
+#define RV_ASCII_DELETE             0x7F
+
+#define RV_WIN32_UP                 0x26
+#define RV_WIN32_DOWN               0x28
+#define RV_WIN32_LEFT               0x25
+#define RV_WIN32_RIGHT              0x26
+#define RV_WIN32_TAB
+#define RV_WIN32_ENTER              0x0D
+#define RV_WIN32_LSHIFT             0x10
+#define RV_WIN32_RSHIFT
+#define RV_WIN32_LCTRL
+#define RV_WIN32_RCTRL
+#define RV_WIN32_LALT
+#define RV_WIN32_ALTGR
+#define RV_WIN32_DELETE             0x2E
+#define RV_WIN32_COLON              0xBA
+#define RV_WIN32_COMMA              0xBC
+#define RV_WIN32_DOT                0xBE
+#define RV_WIN32_SLASH              0xBF
+#define RV_WIN32_BACKSLASH          0xDC
+#define RV_WIN32_EQUALS             0xBB
+#define RV_WIN32_MINUS              0xBD
+
+typedef struct Dimensions
+{
+    u32 width;
+    u32 height;
+}
+Dimensions;
+
 typedef struct Vertex
 {
     i32 x;
