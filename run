@@ -43,7 +43,6 @@ args_software=" \
 -fuse-ld=mold"
 
 args_vulkan="src/river3D_vulkan_buffer.c \
-src/river3D_vulkan_common.c \
 src/river3D_vulkan_device.c \
 src/river3D_vulkan_image.c \
 src/river3D_vulkan_main.c \

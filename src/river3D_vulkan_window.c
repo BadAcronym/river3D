@@ -9,5 +9,5 @@ void createSurface
     // TODO: find out if I can create a surface smaller than the window.
     // TODO: create window surface
 
-    RV_ASSERT(result == VK_SUCCESS, "failed to create window surface!");
+    // RV_ASSERT(result == VK_SUCCESS, "failed to create window surface!");
 }

@@ -6,7 +6,7 @@
 typedef PFN_vkCreateDebugUtilsMessengerEXT  vkCreateMsgr;
 typedef PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyMsgr;
 
-s_global const char *rvReqDeviceExtensions[] =
+s_global const char *rvReqDeviceExtensions[2] =
 {
     VK_KHR_SWAPCHAIN_EXTENSION_NAME,
     #ifdef DEBUG
@@ -14,7 +14,7 @@ s_global const char *rvReqDeviceExtensions[] =
     #endif
 };
 
-s_global const char *rvReqInstanceExtensions[] =
+s_global const char *rvReqInstanceExtensions[1] =
 {
     "VK_KHR_surface"
 };
