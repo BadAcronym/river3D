@@ -225,16 +225,13 @@ f_internal bool checkValidationLayerSupport
             }
         }
         RV_ERROR("unable to find validation layer: '"PRI_SV"'.", ARG_SV(required));
-        goto notfound;
+        return false;
 
     found:
         continue;
     }
 
     return true;
-
-notfound:
-    return false;
 }
 
 f_internal void populateDebugMessengerCreateInfo
