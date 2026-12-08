@@ -233,11 +233,13 @@ RiverImage;
 
 typedef struct EngineData
 {
-    bool              running;
-    const char        *windowName;
-    bool              framebufferResized;
-    VulkanData        *vkData;
-    RiverConfig       config;
+    const char    *windowName;
+    RiverControls controls;
+    RiverConfig   config;
+    RiverImage    *currentCursor;
+    bool          running;
+    bool          pendingResize;
+    VulkanData    *vkData;
 
 #ifdef BUILD_WINDOWS
     HINSTANCE          instance;

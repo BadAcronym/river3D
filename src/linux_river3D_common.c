@@ -135,6 +135,43 @@ void rvResolveFunctions
     //         "XRenderSetPictureFilter", &error);
 }
 
+Dimensions rvGetWindowSize
+(
+    EngineData *engine
+){
+    XWindowAttributes attr = {0};
+    engine->xGetWinAttr(engine->display, engine->window, &attr);
+
+    Dimensions dim =
+    {
+        (u32)attr.width,
+        (u32)attr.height
+    };
+
+    return dim;
+}
+
+void rvChangeCursor
+(
+    EngineData *engine,
+    RiverImage *image
+){
+    if(engine->currentCursor == image)
+    {
+        return;
+    }
+
+    XcursorImage ximg = {0};
+    ximg.pixels = (u32*)image->data;
+    ximg.width  = image->width;
+    ximg.height = image->height;
+
+    Cursor cursor = engine->xCursorImgLoad(engine->display, &ximg);
+
+    engine->xDefineCursor(engine->display, engine->window, cursor);
+    engine->currentCursor = image;
+}
+
 // to simplify access to renderer-agnostic function calls:
 void rvInit
 (
@@ -150,4 +187,23 @@ i32 rvShutdown
     // TODO: actually write a shutdown function that frees resources
     // return engine->shutdown(engine);
     return 0;
+}
+
+AsciiKey rvProcessXKey
+(
+    EngineData *engine,
+    XEvent     *event
+){
+    KeySym symKey = engine->xkbcodeToKeysym(engine->display,
+                                            (KeyCode)event->xkey.keycode, 0, 0);
+
+    KeySym symRaw = engine->xkbcodeToKeysym(engine->display,
+                                            (KeyCode)event->xkey.keycode, 0,
+                                            event->xkey.state & ShiftMask);
+
+    return(AsciiKey)
+    {
+        .key = xkeyToAscii(engine, symKey),
+        .raw = xkeyToAscii(engine, symRaw)
+    };
 }

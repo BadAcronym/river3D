@@ -458,9 +458,9 @@ void drawFrame
     res = vkQueuePresentKHR(engine->vkData->presentQueue, &presentInfo);
 
     if(res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR ||
-       engine->framebufferResized
+       engine->pendingResize
     ){
-        engine->framebufferResized = false;
+        engine->pendingResize = false;
         recreateSwapchain(engine);
     }
     else
