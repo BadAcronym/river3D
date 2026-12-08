@@ -142,7 +142,7 @@ void rvCreateInstance
 
     VkApplicationInfo appInfo  = {0};
     appInfo.sType              = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    appInfo.pApplicationName   = "river3D engine test";
+    appInfo.pApplicationName   = engine->windowName;
     appInfo.applicationVersion = VK_MAKE_API_VERSION(0, 1, 0, 0);
     appInfo.pEngineName        = "river3D";
     appInfo.engineVersion      = VK_MAKE_API_VERSION(0, 1, 0, 0);
@@ -154,36 +154,33 @@ void rvCreateInstance
     vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount,
                                            instanceExtensions);
 
-    u32 count = 0;
-    const char **requiredExtensions = getRequiredInstanceExtensions(&count);
-
-    if(!checkInstanceExtensions(requiredExtensions, count, instanceExtensions,
+    if(!checkInstanceExtensions(rvReqInstanceExtensions,
+                                sizeof rvReqInstanceExtensions, instanceExtensions,
                                 instanceExtensionCount)
     ){
         RV_ERROR("extensions required, but not available!");
     }
 
-    VkInstanceCreateInfo createInfo = {0};
-    createInfo.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    createInfo.pApplicationInfo        = &appInfo;
-    createInfo.enabledExtensionCount   = count;
-
-    createInfo.ppEnabledExtensionNames = requiredExtensions;
-    createInfo.enabledLayerCount       = 0;
+    VkInstanceCreateInfo instanceCI = {0};
+    instanceCI.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    instanceCI.pApplicationInfo        = &appInfo;
+    instanceCI.enabledExtensionCount   = sizeof rvReqInstanceExtensions;
+    instanceCI.ppEnabledExtensionNames = rvReqInstanceExtensions;
+    instanceCI.enabledLayerCount       = 0;
 
     #ifdef DEBUG
-        VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = {0};
-        createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;
-        createInfo.ppEnabledLayerNames = validationLayers;
+        VkDebugUtilsMessengerCreateInfoEXT debugCI = {0};
+        instanceCI.enabledLayerCount   = VALIDATION_LAYER_COUNT;
+        instanceCI.ppEnabledLayerNames = validationLayers;
 
-        populateDebugMessengerCreateInfo(&debugCreateInfo);
-        createInfo.pNext = (VkDebugUtilsMessengerCreateInfoEXT*)&debugCreateInfo;
+        populateDebugMessengerCreateInfo(&debugCI);
+        instanceCI.pNext = (VkDebugUtilsMessengerCreateInfoEXT*)&debugCI;
     #else
-        createInfo.enabledLayerCount = 0;
-        createInfo.pNext = 0;
+        instanceCI.enabledLayerCount = 0;
+        instanceCI.pNext             = 0;
     #endif
 
-    if(vkCreateInstance(&createInfo, 0, &engine->vkData->instance) != VK_SUCCESS)
+    if(vkCreateInstance(&instanceCI, 0, &engine->vkData->instance) != VK_SUCCESS)
     {
         RV_ERROR("failed to create instance.");
         return;
@@ -226,15 +223,15 @@ void rvCreateSurface
     EngineData *engine
 ){
     // TODO: create surface
-    if(createWindowSurface(engine->vkData->instance, engine->window, 0,
-                           &engine->vkData->surface) != VK_SUCCESS
-    ){
-        RV_ERROR("failed to create window surface!");
-    }
-    else
-    {
-        RV_DEBUG("Successfully created window surface.");
-    }
+    // if(createWindowSurface(engine->vkData->instance, engine->window, 0,
+    //                        &engine->vkData->surface) != VK_SUCCESS
+    // ){
+    //     RV_ERROR("failed to create window surface!");
+    // }
+    // else
+    // {
+    //     RV_DEBUG("Successfully created window surface.");
+    // }
 }
 
 void rvCreateFramebuffers

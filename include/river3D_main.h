@@ -233,6 +233,7 @@ RiverImage;
 
 typedef struct EngineData
 {
+    bool              running;
     const char        *windowName;
     bool              framebufferResized;
     VulkanData        *vkData;
@@ -386,7 +387,7 @@ extern void rvInit
     EngineData *engine
 );
 
-extern void rvShutdown
+extern i32 rvShutdown
 (
     EngineData *engine
 );

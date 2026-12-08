@@ -254,20 +254,6 @@ f_internal void populateDebugMessengerCreateInfo
 
 #endif
 
-f_internal const char** getRequiredExtensions
-(
-    void
-){
-    u32 extensionCount = 0;
-    const char** extensions = getRequiredInstanceExtensions(&extensionCount);
-
-    #ifdef DEBUG
-        pdArrPush(extensions, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-    #endif
-
-    return extensions;
-}
-
 f_internal bool checkInstanceExtensions
 (
     const char            **requiredExt,
@@ -295,57 +281,6 @@ f_internal bool checkInstanceExtensions
         }
     }
     return VK_TRUE;
-}
-
-f_internal void createInstance
-(
-    EngineData *engine
-){
-    RV_ASSERT(checkValidationLayerSupport(),
-              "validation layers requested, but not available!");
-
-    char cstrBuf[256] = {0};
-
-    VkApplicationInfo appInfo = {0};
-    appInfo.sType              = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    appInfo.pApplicationName   = pdSVCstr(engine->config.projectName, cstrBuf);
-    appInfo.applicationVersion = VK_MAKE_API_VERSION(0, 0, 0, 1);
-    appInfo.pEngineName        = ENGINE_NAME;
-    appInfo.engineVersion      = VK_MAKE_API_VERSION(0, 0, 0, 1);
-    appInfo.apiVersion         = VK_API_VERSION_1_0;
-
-    u32 instanceExtensionCount = 0;
-    vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount, 0);
-    VkExtensionProperties instanceExtensions[instanceExtensionCount];
-    vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount,
-                                           instanceExtensions);
-
-    const char **requiredExtensions = getRequiredExtensions();
-
-    bool extOK = checkInstanceExtensions(requiredExtensions, instanceExtensions);
-    RV_ASSERT(extOK, "extensions required, but not available!");
-
-    VkInstanceCreateInfo createInfo = {0};
-    createInfo.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    createInfo.pApplicationInfo        = &appInfo;
-    createInfo.enabledExtensionCount   = pdArrSize(requiredExtensions);
-    createInfo.ppEnabledExtensionNames = requiredExtensions;
-    createInfo.enabledLayerCount       = 0;
-
-    #ifdef DEBUG
-        VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = {0};
-        createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;
-        createInfo.ppEnabledLayerNames = validationLayers;
-
-        populateDebugMessengerCreateInfo(&debugCreateInfo);
-        createInfo.pNext = (VkDebugUtilsMessengerCreateInfoEXT*)&debugCreateInfo;
-    #else
-        createInfo.enabledLayerCount = 0;
-        createInfo.pNext = 0;
-    #endif
-
-    VkResult result = vkCreateInstance(&createInfo, 0, &engine->vkData->instance);
-    RV_ASSERT(result == VK_SUCCESS, "failed to create instance.");
 }
 
 void vkInit
@@ -384,6 +319,8 @@ void vkInit
 
     createCommandBuffers(engine);
     createSyncObjects(engine);
+
+    engine->running = true;
 }
 
 void vkShutdown

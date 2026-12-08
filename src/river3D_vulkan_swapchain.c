@@ -90,7 +90,8 @@ void createSwapchain
     }
 
     VkExtent2D extent = chooseSwapExtent(&swapchainSupport.capabilities,
-                                         engine->window);
+                                         engine->config.windowWidth,
+                                         engine->config.windowHeight);
 
     engine->vkData->swapchainImageCount =
         swapchainSupport.capabilities.minImageCount + 1;
@@ -277,14 +278,12 @@ void recreateSwapchain
     i32 width  = 0;
     i32 height = 0;
 
-    // TODO: figure out this resize loop
-    getFramebufferSize(engine, &width, &height);
-
-    while(width == 0 || height == 0)
-    {
-        getFramebufferSize(engine->window, &width, &height);
-        waitEvents();
-    }
+    // TODO: wait until the window has truly been resized
+    // while(width == 0 || height == 0)
+    // {
+    //     getFramebufferSize(engine->window, &width, &height);
+    //     waitEvents();
+    // }
 
     vkDeviceWaitIdle(engine->vkData->logicalDevice);
 

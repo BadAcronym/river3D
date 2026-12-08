@@ -6,6 +6,19 @@
 typedef PFN_vkCreateDebugUtilsMessengerEXT  vkCreateMsgr;
 typedef PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyMsgr;
 
+s_global const char *rvReqDeviceExtensions[] =
+{
+    VK_KHR_SWAPCHAIN_EXTENSION_NAME,
+    #ifdef DEBUG
+        VK_EXT_DEBUG_UTILS_EXTENSION_NAME
+    #endif
+};
+
+s_global const char *rvReqInstanceExtensions[] =
+{
+    "VK_KHR_surface"
+};
+
 typedef struct SuitabilityCandidate
 {
     VkPhysicalDevice device;

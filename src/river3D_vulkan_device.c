@@ -6,14 +6,7 @@
 
 #include <vulkan/vulkan_core.h>
 
-#define DEVICE_EXTENSION_COUNT 1
-
-const char *requiredExtensions[DEVICE_EXTENSION_COUNT] =
-{
-    VK_KHR_SWAPCHAIN_EXTENSION_NAME
-};
-
-f_internal VkBool32 checkDeviceExtensionSupport
+f_internal bool checkDeviceExtensionSupport
 (
     VkPhysicalDevice device
 ){
@@ -24,9 +17,9 @@ f_internal VkBool32 checkDeviceExtensionSupport
     vkEnumerateDeviceExtensionProperties(device, 0, &availExtensionCount,
                                          availableExtensions);
 
-    for(u16 i = 0; i < DEVICE_EXTENSION_COUNT; ++i)
+    for(u16 i = 0; i < sizeof rvReqDeviceExtensions; ++i)
     {
-        StringView required = pdCstrSV(requiredExtensions[i]);
+        StringView required = pdCstrSV(rvReqDeviceExtensions[i]);
 
         for(u16 j = 0; j < availExtensionCount; ++j)
         {
@@ -36,17 +29,15 @@ f_internal VkBool32 checkDeviceExtensionSupport
                 goto found;
             }
         }
+
         RV_ERROR("unable to find extension: '"PRI_SV"'.", ARG_SV(required));
-        goto notfound;
+        return false;
 
     found:
         continue;
     }
 
-    return VK_SUCCESS;
-
-notfound:
-    return VK_ERROR_EXTENSION_NOT_PRESENT;
+    return true;
 }
 
 QueueFamilyIndices findQueueFamilies
@@ -128,8 +119,7 @@ f_internal u32 rateDeviceSuitability
         return 0;
     }
 
-    bool extensionsSupported = checkDeviceExtensionSupport(device);
-    if(!extensionsSupported)
+    if(!checkDeviceExtensionSupport(device))
     {
         return 0;
     }
@@ -287,8 +277,8 @@ void createLogicalDevice
     createInfo.pQueueCreateInfos       = queueCreateInfos;
     createInfo.queueCreateInfoCount    = pdArrSize(queueCreateInfos);
     createInfo.pEnabledFeatures        = &deviceFeatures;
-    createInfo.enabledExtensionCount   = DEVICE_EXTENSION_COUNT;
-    createInfo.ppEnabledExtensionNames = requiredExtensions;
+    createInfo.enabledExtensionCount   = sizeof rvReqDeviceExtensions;
+    createInfo.ppEnabledExtensionNames = rvReqDeviceExtensions;
 
     #ifdef DEBUG
         createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;

@@ -143,9 +143,11 @@ void rvInit
     engine->init(engine);
 }
 
-// i32 rvShutdown
-// (
-//     EngineData *engine
-// ){
-//     return engine->shutdown(engine);
-// }
+i32 rvShutdown
+(
+    EngineData *engine
+){
+    // TODO: actually write a shutdown function that frees resources
+    // return engine->shutdown(engine);
+    return 0;
+}

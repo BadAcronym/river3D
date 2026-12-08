@@ -24,7 +24,7 @@ args_always="-DBUILD_LINUX \
 -fPIC"
 
 args_common="src/river3D_common.c \
-src/linux_river3Dcommon.c \
+src/linux_river3D_common.c \
 vendor/imgsurf/src/imgsurf_main.c \
 vendor/imgsurf/src/imgsurf_format_bmp.c \
 vendor/imgsurf/src/imgsurf_format_qoi.c \
@@ -42,14 +42,14 @@ args_software=" \
 -shared \
 -fuse-ld=mold"
 
-args_vulkan="src/river3Dvulkan_buffer.c \
-src/river3Dvulkan_common.c \
-src/river3Dvulkan_device.c \
-src/river3Dvulkan_image.c \
-src/river3Dvulkan_main.c \
-src/river3Dvulkan_pipeline.c \
-src/river3Dvulkan_swapchain.c \
-src/river3Dvulkan_window.c \
+args_vulkan="src/river3D_vulkan_buffer.c \
+src/river3D_vulkan_common.c \
+src/river3D_vulkan_device.c \
+src/river3D_vulkan_image.c \
+src/river3D_vulkan_main.c \
+src/river3D_vulkan_pipeline.c \
+src/river3D_vulkan_swapchain.c \
+src/river3D_vulkan_window.c \
 vendor/vertstream/src/vertstream_obj.c \
 vendor/vertstream/src/vertstream_main.c \
 -lvulkan \
@@ -109,7 +109,7 @@ function compile()
     echo -e "\033[36mcreating static libary libriver3Dcommon.a...\033[0m"
     echo ""
     ar rcs ./bin/$build/libriver3Dcommon.a pd_string_view.o \
-    river3D_common.o linux_river3Dcommon.o linux_pd_path.o pd_util.o imgsurf_main.o \
+    river3D_common.o linux_river3D_common.o linux_pd_path.o pd_util.o imgsurf_main.o \
     imgsurf_format_bmp.o imgsurf_format_qoi.o imgsurf_format_png.o datasurf_zlib.o \
     datasurf_algo_deflate.o
 
@@ -134,7 +134,7 @@ function compile()
     mv ./a.out ./bin/$build/libriver3Dsoftware.so
 
     echo ""
-    echo -e "\033[36mcompiling river3Dvulkan...\033[0m"
+    echo -e "\033[36mcompiling river3D_vulkan...\033[0m"
     echo ""
     echo "compiling $build build with the following command:"
     echo "$compiler $1 $args_vulkan"
@@ -142,7 +142,7 @@ function compile()
     $($compiler $1 $args_vulkan)
     if [[ $? != 0 ]]
     then
-        echo -e "\033[31m\nERROR: $compiler failed to compile river3Dvulkan.\n\033[0m"
+        echo -e "\033[31m\nERROR: $compiler failed to compile river3D_vulkan.\n\033[0m"
         exit -1
     fi
     mv ./a.out ./bin/$build/libriver3Dvulkan.so

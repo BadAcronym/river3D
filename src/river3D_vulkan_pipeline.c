@@ -271,10 +271,11 @@ void recordCommandBuffer
 
     vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                             engine->vkData->graphicsPipelineLayout, 0, 1,
-                            &engine->vkData->descriptorSets[engine->vkData->currentFrame], 0, 0);
+                            &engine->vkData->descriptorSets[engine->vkData->currentFrame],
+                            0, 0);
 
-    vkCmdDrawIndexed(commandBuffer, pdArrSize(engine->vkData->vertexIndices),
-                     1, 0, 0, 0);
+    vkCmdDrawIndexed(commandBuffer, (u32)pdArrSize(engine->vkData->vertexIndices), 1, 0,
+                     0, 0);
 
     vkCmdEndRenderPass(commandBuffer);
 
