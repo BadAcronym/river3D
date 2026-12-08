@@ -212,23 +212,25 @@ f_internal bool checkValidationLayerSupport
     VkLayerProperties layers[availLayerCount];
     vkEnumerateInstanceLayerProperties(&availLayerCount, layers);
 
-    for(u16 i = 0; i < VALIDATION_LAYER_COUNT; ++i)
+    for(u16 i = 0; i < RV_VALIDATION_LAYER_COUNT; ++i)
     {
-        StringView required = pdCstrSV(validationLayers[i]);
-
+        bool       found    = false;
+        StringView required = pdCstrSV(rvReqValidationLayers[i]);
         for(u16 j = 0; j < availLayerCount; ++j)
         {
             StringView avail = pdCstrSV(layers[j].layerName);
             if(pdSVSame(required, avail))
             {
-                goto found;
+                RV_DEBUG("found validation layer: '"PRI_SV"'", ARG_SV(avail));
+                found = true;
+                break;
             }
         }
-        RV_ERROR("unable to find validation layer: '"PRI_SV"'.", ARG_SV(required));
-        return false;
-
-    found:
-        continue;
+        if(!found)
+        {
+            RV_ERROR("not found validation layer: '"PRI_SV"'.", ARG_SV(required));
+            return false;
+        }
     }
 
     return true;
@@ -269,6 +271,8 @@ void vkInit
 (
     EngineData *engine
 ){
+    engine->vkData = calloc(sizeof(VulkanData), 1);
+
     rvCreateInstance(engine);
 
     #ifdef DEBUG
@@ -409,9 +413,9 @@ void drawFrame
 
     VkSubmitInfo drawSubmitInfo = {0};
     drawSubmitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    drawSubmitInfo.waitSemaphoreCount   = sizeof waitSemaphores;
+    drawSubmitInfo.waitSemaphoreCount   = 1;
     drawSubmitInfo.pWaitSemaphores      = waitSemaphores;
-    drawSubmitInfo.signalSemaphoreCount = sizeof signalSemaphores;
+    drawSubmitInfo.signalSemaphoreCount = 1;
     drawSubmitInfo.pSignalSemaphores    = signalSemaphores;
     drawSubmitInfo.pWaitDstStageMask    = waitStages;
     drawSubmitInfo.commandBufferCount   = 1;
@@ -431,7 +435,7 @@ void drawFrame
     presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     presentInfo.waitSemaphoreCount = 1;
     presentInfo.pWaitSemaphores    = &engine->vkData->iRPSemaphores[imageIndex];
-    presentInfo.swapchainCount     = sizeof swapchains;
+    presentInfo.swapchainCount     = 1;
     presentInfo.pSwapchains        = swapchains;
     presentInfo.pImageIndices      = &imageIndex;
     presentInfo.pResults           = 0;
@@ -473,19 +477,19 @@ f_internal bool checkInstanceExtensions
     RV_DEBUG("\nRequired:");
     for(u64 i = 0; i < numRequired; ++i)
     {
-        bool       extFound = false;
+        bool       found = false;
         StringView required = pdCstrSV(requiredExt[i]);
         for(u64 j = 0; j < numInstance; ++j)
         {
-            StringView avail = pdCstrSV(instanceExt[i].extensionName);
+            StringView avail = pdCstrSV(instanceExt[j].extensionName);
             if(pdSVSame(required, avail))
             {
-                RV_DEBUG("found:\t"PRI_SV, ARG_SV(required));
-                extFound = true;
+                RV_DEBUG("found: '"PRI_SV"'", ARG_SV(required));
+                found = true;
                 break;
             }
         }
-        if(!extFound)
+        if(!found)
         {
             RV_ERROR("not found: '"PRI_SV"'", ARG_SV(required));
             return false;
@@ -514,15 +518,13 @@ void rvCreateInstance
     appInfo.engineVersion      = VK_MAKE_API_VERSION(0, 1, 0, 0);
     appInfo.apiVersion         = VK_API_VERSION_1_0;
 
-    u32 instanceExtensionCount = 0;
-    vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount, 0);
-    VkExtensionProperties instanceExtensions[instanceExtensionCount];
-    vkEnumerateInstanceExtensionProperties(0, &instanceExtensionCount,
-                                           instanceExtensions);
+    u32 availExtensionCount = 0;
+    vkEnumerateInstanceExtensionProperties(0, &availExtensionCount, 0);
+    VkExtensionProperties availExtensions[availExtensionCount];
+    vkEnumerateInstanceExtensionProperties(0, &availExtensionCount, availExtensions);
 
-    if(!checkInstanceExtensions(rvReqInstanceExtensions,
-                                sizeof rvReqInstanceExtensions, instanceExtensions,
-                                instanceExtensionCount)
+    if(!checkInstanceExtensions(rvReqInstanceExtensions, RV_INSTANCE_EXTENSION_COUNT,
+                                availExtensions, availExtensionCount)
     ){
         RV_ERROR("extensions required, but not available!");
     }
@@ -530,20 +532,17 @@ void rvCreateInstance
     VkInstanceCreateInfo instanceCI = {0};
     instanceCI.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     instanceCI.pApplicationInfo        = &appInfo;
-    instanceCI.enabledExtensionCount   = sizeof rvReqInstanceExtensions;
+    instanceCI.enabledExtensionCount   = RV_INSTANCE_EXTENSION_COUNT;
     instanceCI.ppEnabledExtensionNames = rvReqInstanceExtensions;
     instanceCI.enabledLayerCount       = 0;
 
     #ifdef DEBUG
         VkDebugUtilsMessengerCreateInfoEXT debugCI = {0};
-        instanceCI.enabledLayerCount   = VALIDATION_LAYER_COUNT;
-        instanceCI.ppEnabledLayerNames = validationLayers;
+        instanceCI.enabledLayerCount   = RV_VALIDATION_LAYER_COUNT;
+        instanceCI.ppEnabledLayerNames = rvReqValidationLayers;
 
         populateDebugMessengerCreateInfo(&debugCI);
         instanceCI.pNext = (VkDebugUtilsMessengerCreateInfoEXT*)&debugCI;
-    #else
-        instanceCI.enabledLayerCount = 0;
-        instanceCI.pNext             = 0;
     #endif
 
     if(vkCreateInstance(&instanceCI, 0, &engine->vkData->instance) != VK_SUCCESS)

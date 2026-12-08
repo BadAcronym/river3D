@@ -2,6 +2,7 @@
 
 #include "rv_print_macros.h"
 
+// FIXME: actually create surface so we can work with it
 void createSurface
 (
     EngineData *engine

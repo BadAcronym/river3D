@@ -467,35 +467,6 @@ extern void rvDrawFrame
     EngineData *engine
 );
 
-extern void rvSetupLog
-(
-    const StringView path
-);
-
-extern void rvCloseLog
-(
-    void
-);
-
-#ifdef DEBUG
-
-#define VALIDATION_LAYER_COUNT 1
-
-s_global const char* validationLayers[VALIDATION_LAYER_COUNT] =
-{
-    "VK_LAYER_KHRONOS_validation",
-    // "VK_LAYER_KHRONOS_synchronization2",
-    // "VK_LAYER_LUNARG_crash_diagnostic",
-    // "VK_LAYER_LUNARG_monitor",
-};
-#endif
-
-extern void riverLog
-(
-    const StringView text,
-    const u08        level
-);
-
 extern void rvSetupDebugMessenger
 (
     EngineData *engine

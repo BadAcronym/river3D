@@ -6,17 +6,37 @@
 typedef PFN_vkCreateDebugUtilsMessengerEXT  vkCreateMsgr;
 typedef PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyMsgr;
 
-s_global const char *rvReqDeviceExtensions[2] =
+#ifdef DEBUG
+
+#define RV_VALIDATION_LAYER_COUNT   1
+#define RV_INSTANCE_EXTENSION_COUNT 2
+
+s_global const char *rvReqValidationLayers[RV_VALIDATION_LAYER_COUNT] =
 {
-    VK_KHR_SWAPCHAIN_EXTENSION_NAME,
+    "VK_LAYER_KHRONOS_validation",
+    // "VK_LAYER_KHRONOS_synchronization2",
+    // "VK_LAYER_LUNARG_crash_diagnostic",
+    // "VK_LAYER_LUNARG_monitor",
+};
+#else
+
+#define RV_INSTANCE_EXTENSION_COUNT 1
+
+#endif
+
+#define RV_DEVICE_EXTENSION_COUNT 1
+
+s_global const char *rvReqDeviceExtensions[RV_DEVICE_EXTENSION_COUNT] =
+{
+    VK_KHR_SWAPCHAIN_EXTENSION_NAME
+};
+
+s_global const char *rvReqInstanceExtensions[RV_INSTANCE_EXTENSION_COUNT] =
+{
+    "VK_KHR_surface",
     #ifdef DEBUG
         VK_EXT_DEBUG_UTILS_EXTENSION_NAME
     #endif
-};
-
-s_global const char *rvReqInstanceExtensions[1] =
-{
-    "VK_KHR_surface"
 };
 
 typedef struct SuitabilityCandidate

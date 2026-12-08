@@ -4,6 +4,8 @@
 
 #include "pd_dyn_arr.h"
 
+#include <inttypes.h>
+
 #include <vulkan/vulkan_core.h>
 
 f_internal bool checkDeviceExtensionSupport
@@ -17,24 +19,24 @@ f_internal bool checkDeviceExtensionSupport
     vkEnumerateDeviceExtensionProperties(device, 0, &availExtensionCount,
                                          availableExtensions);
 
-    for(u16 i = 0; i < sizeof rvReqDeviceExtensions; ++i)
+    for(u16 i = 0; i < RV_DEVICE_EXTENSION_COUNT; ++i)
     {
+        bool       found    = false;
         StringView required = pdCstrSV(rvReqDeviceExtensions[i]);
-
         for(u16 j = 0; j < availExtensionCount; ++j)
         {
             StringView avail = pdCstrSV(availableExtensions[j].extensionName);
             if(pdSVSame(required, avail))
             {
-                goto found;
+                found = true;
+                break;
             }
         }
-
-        RV_ERROR("unable to find extension: '"PRI_SV"'.", ARG_SV(required));
-        return false;
-
-    found:
-        continue;
+        if(!found)
+        {
+            RV_ERROR("unable to find extension: '"PRI_SV"'.", ARG_SV(required));
+            return false;
+        }
     }
 
     return true;
@@ -45,14 +47,14 @@ QueueFamilyIndices findQueueFamilies
     const VkPhysicalDevice device,
     const VkSurfaceKHR     surface
 ){
-    QueueFamilyIndices indices = {0};
     u32 queueFamilyCount = 0;
+    QueueFamilyIndices indices = {0};
 
+    // ASAN: SIGABRT here because device is NULL.
     vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, 0);
 
     VkQueueFamilyProperties physicalQueueFamilies[queueFamilyCount];
-    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount,
-                                             physicalQueueFamilies);
+    vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, physicalQueueFamilies);
 
     VkBool32 presentSupport = false;
 
@@ -75,9 +77,9 @@ QueueFamilyIndices findQueueFamilies
             indices.presentIndex = i;
         }
 
-        if( indices.graphicsIndex != U32MAX &&
-            indices.transferIndex != U32MAX &&
-            indices.presentIndex  != U32MAX
+        if(indices.graphicsIndex != U32MAX &&
+           indices.transferIndex != U32MAX &&
+           indices.presentIndex  != U32MAX
         ){
             break;
         }
@@ -96,31 +98,37 @@ f_internal u32 rateDeviceSuitability
     const EngineData       *engine,
     const VkPhysicalDevice device
 ){
+    RV_ASSERT(device, "DEVICE IS NULL");
+
     u32 score = 0;
-    QueueFamilyIndices indices = findQueueFamilies(engine->vkData->physicalDevice,
-                                                   engine->vkData->surface);
+    QueueFamilyIndices indices = findQueueFamilies(device, engine->vkData->surface);
 
     if(indices.graphicsIndex == U32MAX ||
        indices.transferIndex == U32MAX ||
        indices.presentIndex  == U32MAX
     ){
+        fprintf(stderr, "TESTING: a queue family index was not found.\n");
+        RV_TRACE("a queue family index was not found.");
         return 0;
     }
 
-    VkPhysicalDeviceProperties toRateDeviceProperties = {0};
-    vkGetPhysicalDeviceProperties(device, &toRateDeviceProperties);
+    VkPhysicalDeviceProperties rateDeviceProperties = {0};
+    vkGetPhysicalDeviceProperties(device, &rateDeviceProperties);
 
-    VkPhysicalDeviceFeatures toRateDeviceFeatures = {0};
-    vkGetPhysicalDeviceFeatures(device, &toRateDeviceFeatures);
+    VkPhysicalDeviceFeatures rateDeviceFeatures = {0};
+    vkGetPhysicalDeviceFeatures(device, &rateDeviceFeatures);
 
-    if(!toRateDeviceFeatures.samplerAnisotropy ||
-       !toRateDeviceFeatures.geometryShader)
+    if(!rateDeviceFeatures.samplerAnisotropy || !rateDeviceFeatures.geometryShader)
     {
+        fprintf(stderr, "TESTING: sampling\n");
+        RV_TRACE("device does not support sampling or geometry shaders.");
         return 0;
     }
 
     if(!checkDeviceExtensionSupport(device))
     {
+        fprintf(stderr, "TESTING: ext\n");
+        RV_TRACE("device does not support required device extensions.");
         return 0;
     }
     else
@@ -129,17 +137,19 @@ f_internal u32 rateDeviceSuitability
             querySwapchainSupport(device, engine->vkData->surface);
         if(!pdArrSize(swapSupport.formats) || !pdArrSize(swapSupport.presentModes)
         ){
+            fprintf(stderr, "TESTING: swap\n");
+            RV_TRACE("device does not support swapchain.");
             return 0;
         }
     }
 
-    if(toRateDeviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
+    if(rateDeviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
     {
         score += 1000;
     }
-    score += toRateDeviceProperties.limits.maxImageDimension1D;
-    score += toRateDeviceProperties.limits.maxImageDimension2D / 10;
-    score += toRateDeviceProperties.limits.maxImageDimension3D / 100;
+    score += rateDeviceProperties.limits.maxImageDimension1D;
+    score += rateDeviceProperties.limits.maxImageDimension2D / 10;
+    score += rateDeviceProperties.limits.maxImageDimension3D / 100;
 
     if(indices.presentIndex == indices.graphicsIndex)
     {
@@ -195,44 +205,46 @@ void pickPhysicalDevice
     u32 deviceCount = 0;
 
     vkEnumeratePhysicalDevices(engine->vkData->instance, &deviceCount, 0);
-    if(0 == deviceCount)
+    if(deviceCount == 0)
     {
-        RV_ERROR("failed to find any GPU with vulkan support!");
+        RV_ERROR("failed to find any GPU with vulkan support.");
+        return;
     }
 
-    VkPhysicalDevice *devices = 0;
-    pdArrReserve(devices, deviceCount);
+    RV_DEBUG("found %"PRIu32" suitable devices.", deviceCount);
 
-    SuitabilityCandidate *suitabilityCandidates = 0;
-
+    VkPhysicalDevice devices[deviceCount];
     vkEnumeratePhysicalDevices(engine->vkData->instance, &deviceCount, devices);
 
-    for(u64 i = 0; i < pdArrSize(devices); ++i)
+    SuitabilityCandidate *candidates = 0;
+    pdArrReserve(candidates, 2);
+
+    for(u64 i = 0; i < deviceCount; ++i)
     {
         SuitabilityCandidate pair;
         pair.device = devices[i];
         pair.score  = rateDeviceSuitability(engine, devices[i]);
 
-        pdArrPush(suitabilityCandidates, pair);
+        pdArrPush(candidates, pair);
     }
 
     u32 maxScore = 0;
-    for(u64 i = 0; i < pdArrSize(suitabilityCandidates); ++i)
+    for(u64 i = 0; i < pdArrSize(candidates); ++i)
     {
-        if(suitabilityCandidates[i].score > maxScore)
+        if(candidates[i].score > maxScore)
         {
-            engine->vkData->physicalDevice = suitabilityCandidates[i].device;
-            maxScore = suitabilityCandidates[i].score;
+            engine->vkData->physicalDevice = candidates[i].device;
+            maxScore = candidates[i].score;
         }
     }
 
     if(!maxScore)
     {
         RV_ERROR("failed to find a suitable GPU!");
+        return;
     }
 
-    pdArrFree(suitabilityCandidates);
-    pdArrFree(devices);
+    pdArrFree(candidates);
 }
 
 void createLogicalDevice
@@ -248,8 +260,8 @@ void createLogicalDevice
 
     VkDeviceQueueCreateInfo *queueCreateInfos = 0;
 
-    // FIXME: do I need this to be a set? I think so, so I might want to de-duplicate
-    // and just push to a vector.
+    // LOOKUP: do I need this to be a set? I think so, so I might want to de-duplicate
+    // and just push to a vector. then, set size accordingly below.
     // std::set<u32> uniqueQueueFamilies =
     u32 uniqueQueueFamilies[3] =
     {
@@ -259,7 +271,7 @@ void createLogicalDevice
     };
 
     f32 queuePriority = 1.0f;
-    for(size i = 0; i < sizeof uniqueQueueFamilies; ++i)
+    for(size i = 0; i < 3; ++i)
     {
         VkDeviceQueueCreateInfo queueCreateInfo = {0};
         queueCreateInfo.sType            = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
@@ -272,22 +284,22 @@ void createLogicalDevice
     VkPhysicalDeviceFeatures deviceFeatures = {0};
     deviceFeatures.samplerAnisotropy = VK_TRUE;
 
-    VkDeviceCreateInfo createInfo = {0};
-    createInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    createInfo.pQueueCreateInfos       = queueCreateInfos;
-    createInfo.queueCreateInfoCount    = pdArrSize(queueCreateInfos);
-    createInfo.pEnabledFeatures        = &deviceFeatures;
-    createInfo.enabledExtensionCount   = sizeof rvReqDeviceExtensions;
-    createInfo.ppEnabledExtensionNames = rvReqDeviceExtensions;
+    VkDeviceCreateInfo deviceCI = {0};
+    deviceCI.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    deviceCI.pQueueCreateInfos       = queueCreateInfos;
+    deviceCI.queueCreateInfoCount    = pdArrSize(queueCreateInfos);
+    deviceCI.pEnabledFeatures        = &deviceFeatures;
+    deviceCI.enabledExtensionCount   = RV_DEVICE_EXTENSION_COUNT;
+    deviceCI.ppEnabledExtensionNames = rvReqDeviceExtensions;
 
     #ifdef DEBUG
-        createInfo.enabledLayerCount   = VALIDATION_LAYER_COUNT;
-        createInfo.ppEnabledLayerNames = validationLayers;
+        deviceCI.enabledLayerCount   = RV_VALIDATION_LAYER_COUNT;
+        deviceCI.ppEnabledLayerNames = rvReqValidationLayers;
     #else
-        createInfo.enabledLayerCount = 0;
+        deviceCI.enabledLayerCount = 0;
     #endif
 
-    VkResult result = vkCreateDevice(engine->vkData->physicalDevice, &createInfo, 0,
+    VkResult result = vkCreateDevice(engine->vkData->physicalDevice, &deviceCI, 0,
                                      &engine->vkData->logicalDevice);
     RV_ASSERT(result == VK_SUCCESS, "failed to create logical device.");
 

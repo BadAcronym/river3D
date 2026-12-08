@@ -201,7 +201,7 @@ void createFramebuffers
         VkFramebufferCreateInfo framebufferCI = {0};
         framebufferCI.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
         framebufferCI.renderPass      = engine->vkData->renderPass;
-        framebufferCI.attachmentCount = sizeof attachments;
+        framebufferCI.attachmentCount = 2;
         framebufferCI.pAttachments    = attachments;
         framebufferCI.width           = engine->vkData->swapchainExtent.width;
         framebufferCI.height          = engine->vkData->swapchainExtent.height;
@@ -236,7 +236,7 @@ void recordCommandBuffer
     renderPI.renderPass        = engine->vkData->renderPass;
     renderPI.framebuffer       = engine->vkData->swapchainFramebuffers[imageIndex];
     renderPI.renderArea.extent = engine->vkData->swapchainExtent;
-    renderPI.clearValueCount   = sizeof clearValues;
+    renderPI.clearValueCount   = 2;
     renderPI.pClearValues      = clearValues;
 
     vkCmdBeginRenderPass(commandBuffer, &renderPI, VK_SUBPASS_CONTENTS_INLINE);

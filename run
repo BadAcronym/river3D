@@ -133,7 +133,7 @@ function compile()
     mv ./a.out ./bin/$build/libriver3Dsoftware.so
 
     echo ""
-    echo -e "\033[36mcompiling river3D_vulkan...\033[0m"
+    echo -e "\033[36mcompiling river3Dvulkan...\033[0m"
     echo ""
     echo "compiling $build build with the following command:"
     echo "$compiler $1 $args_vulkan"
@@ -141,7 +141,7 @@ function compile()
     $($compiler $1 $args_vulkan)
     if [[ $? != 0 ]]
     then
-        echo -e "\033[31m\nERROR: $compiler failed to compile river3D_vulkan.\n\033[0m"
+        echo -e "\033[31m\nERROR: $compiler failed to compile river3Dvulkan.\n\033[0m"
         exit -1
     fi
     mv ./a.out ./bin/$build/libriver3Dvulkan.so
