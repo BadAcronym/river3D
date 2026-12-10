@@ -275,9 +275,9 @@ void recreateSwapchain
 (
     EngineData *engine
 ){
-    i32 width  = 0;
-    i32 height = 0;
-
+    // i32 width  = 0;
+    // i32 height = 0;
+    //
     // TODO: wait until the window has truly been resized
     // while(width == 0 || height == 0)
     // {
@@ -293,5 +293,5 @@ void recreateSwapchain
     createDepthResources(engine);
     createFramebuffers(engine);
 
-    RV_TRACE("recreated swapchain: %"PRIi32"x%"PRIi32, width, height);
+    // RV_TRACE("recreated swapchain: %"PRIi32"x%"PRIi32, width, height);
 }

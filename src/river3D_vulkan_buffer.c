@@ -149,9 +149,10 @@ void createBuffer
 
     VkResult result = vkCreateBuffer(engine->vkData->logicalDevice, &bufferInfo, 0,
                                      &buffer);
+
     RV_ASSERT(result == VK_SUCCESS, "failed to create buffer!");
 
-    VkMemoryRequirements memRequirements;
+    VkMemoryRequirements memRequirements = {0};
     vkGetBufferMemoryRequirements(engine->vkData->logicalDevice, buffer,
                                   &memRequirements);
 
@@ -195,9 +196,10 @@ void createVertexBuffer
     EngineData *engine
 ){
     engine->vkData->vertSize = sizeof(engine->vkData->vertices[0]) *
-        pdArrSize(engine->vkData->vertices);
+                               pdArrSize(engine->vkData->vertices);
+
     VkDeviceSize indexSize = sizeof(engine->vkData->vertexIndices[0]) *
-                                    pdArrSize(engine->vkData->vertexIndices);
+                             pdArrSize(engine->vkData->vertexIndices);
 
     VkDeviceSize bufferSize = engine->vkData->vertSize + indexSize;
 
@@ -227,12 +229,9 @@ void createVertexBuffer
     memcpy(data, engine->vkData->vertexIndices, (size)(indexSize));
     vkUnmapMemory(engine->vkData->logicalDevice, stagingBufferMemory);
 
-    createBuffer(engine, bufferSize,
-                 VK_BUFFER_USAGE_TRANSFER_DST_BIT  |
-                 VK_BUFFER_USAGE_VERTEX_BUFFER_BIT |
-                 VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                 engine->vkData->vertexBuffer,
+    createBuffer(engine, bufferSize, VK_BUFFER_USAGE_TRANSFER_DST_BIT  |
+                 VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, engine->vkData->vertexBuffer,
                  engine->vkData->vertexBufferMemory, queueFamilies);
 
     copyBuffer(engine, stagingBuffer, engine->vkData->vertexBuffer, bufferSize);
@@ -247,7 +246,9 @@ void createUniformBuffers
 ){
     VkDeviceSize uniformBufferSize = sizeof(UniformBufferObject);
 
-    pdArrReserve(engine->vkData->uniformBuffers, MAX_FRAMES_IN_FLIGHT);
+    // maybe make these simpler buffers to have the compiler stop crying about a buffer
+    // of void pointers
+    pdArrReserve(engine->vkData->uniformBuffers,       MAX_FRAMES_IN_FLIGHT);
     pdArrReserve(engine->vkData->uniformBuffersMemory, MAX_FRAMES_IN_FLIGHT);
     pdArrReserve(engine->vkData->uniformBuffersMapped, MAX_FRAMES_IN_FLIGHT);
 
@@ -259,16 +260,15 @@ void createUniformBuffers
             engine->vkData->logicalQueueFamilies.presentIndex
         };
 
-        createBuffer(engine, uniformBufferSize,
-                     VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+        createBuffer(engine, uniformBufferSize, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
                      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                      VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                      engine->vkData->uniformBuffers[i],
                      engine->vkData->uniformBuffersMemory[i], uniqueFamilyIndices);
 
         vkMapMemory(engine->vkData->logicalDevice,
-                    engine->vkData->uniformBuffersMemory[i], 0,
-                    uniformBufferSize, 0, &engine->vkData->uniformBuffersMapped[i]);
+                    engine->vkData->uniformBuffersMemory[i], 0, uniformBufferSize, 0,
+                    &engine->vkData->uniformBuffersMapped[i]);
     };
 }
 

@@ -72,8 +72,8 @@ void transitionImageLayout
     barrier.subresourceRange.levelCount = mipLevels;
     barrier.subresourceRange.layerCount = 1;
 
-    VkPipelineStageFlags sourceStage;
-    VkPipelineStageFlags destinationStage;
+    VkPipelineStageFlags sourceStage      = VK_PIPELINE_STAGE_FLAG_BITS_MAX_ENUM;
+    VkPipelineStageFlags destinationStage = VK_PIPELINE_STAGE_FLAG_BITS_MAX_ENUM;
 
     if(oldLayout == VK_IMAGE_LAYOUT_UNDEFINED &&
        newLayout == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL
@@ -105,6 +105,7 @@ void transitionImageLayout
     else
     {
         RV_ERROR("unsupported layout transition!");
+        return;
     }
 
     vkCmdPipelineBarrier(commandBuffer, sourceStage, destinationStage, 0, 0, 0, 0, 0, 1,
@@ -119,8 +120,8 @@ f_internal void generateMipmaps
     EngineData    *engine,
     const VkImage image,
     const u32     mipLevels,
-    const i32     texWidth,
-    const i32     texHeight
+    const u32     texWidth,
+    const u32     texHeight
 ){
     VkCommandBuffer commandBuffer =
         setupCommandBuffer(engine, engine->vkData->graphicsCommandPool);
@@ -387,7 +388,7 @@ void createTextureSampler
     samplerCI.mipmapMode              = VK_SAMPLER_MIPMAP_MODE_LINEAR;
     samplerCI.mipLodBias              = 0.0f;
     samplerCI.minLod                  = 0.0f;
-    samplerCI.maxLod                  = engine->vkData->mipLevels;
+    samplerCI.maxLod                  = (f32)engine->vkData->mipLevels;
 
     VkResult result = vkCreateSampler(engine->vkData->logicalDevice, &samplerCI, 0,
                                       &engine->vkData->textureSampler);
